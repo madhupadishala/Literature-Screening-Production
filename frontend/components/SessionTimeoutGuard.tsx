@@ -159,44 +159,9 @@ export default function SessionTimeoutGuard() {
         Logout
       </button>
 
-      <style jsx>{styles}</style>
+
     </div>
   );
 }
 
-const styles = `
-  .session-warning {
-    position: fixed;
-    right: 24px;
-    bottom: 24px;
-    background: var(--nx-text);
-    color: var(--nx-surface);
-    border-radius: 18px;
-    padding: 16px;
-    box-shadow: 0 18px 45px rgba(15, 23, 42, 0.32);
-    z-index: 9999;
-    display: grid;
-    gap: 8px;
-    min-width: 320px;
-  }
 
-  .session-warning span {
-    color: var(--nx-border);
-    font-size: 13px;
-  }
-
-  button {
-    border: none;
-    border-radius: 12px;
-    background: #185a9d;
-    color: var(--nx-surface);
-    padding: 11px 14px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-
-  button.secondary {
-    background: var(--nx-border);
-    color: var(--nx-text);
-  }
-`;
