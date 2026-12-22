@@ -49,7 +49,7 @@ export function MedicalReview({ records: supplied }: { records?: readonly Medica
       const all=new Map<string,MedicalReviewRecord>();
       let offset:number|null=0;
       while(offset!==null){
-        const response=await fetch("/api/literature/review?view=comparison&limit=100&offset="+offset,{credentials:"same-origin",cache:"no-store",signal:controller.signal});
+        const response: Response=await fetch("/api/literature/review?view=comparison&limit=100&offset="+offset,{credentials:"same-origin",cache:"no-store",signal:controller.signal});
         if(!response.ok)throw new Error("Medical review retrieval failed");
         const body=await response.json();
         if(body.success!==true||!Array.isArray(body.data?.records))throw new Error("Invalid review response");
@@ -57,7 +57,7 @@ export function MedicalReview({ records: supplied }: { records?: readonly Medica
           if(typeof row.id!=="string"||typeof row.title!=="string"||!Array.isArray(row.fields)||!Array.isArray(row.evidence))throw new Error("Invalid review record");
           all.set(row.id,row);
         }
-        const next=body.data.next;
+        const next: number | null=body.data.next;
         if(next!==null&&(!Number.isSafeInteger(next)||next<=offset))throw new Error("Invalid pagination");
         offset=next;
       }
