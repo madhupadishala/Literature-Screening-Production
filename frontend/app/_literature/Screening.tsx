@@ -12,6 +12,10 @@ export type ScreeningRecord = {
   id: string;
   title: string;
   aiVersion: string;
+  screeningResultId?: string;
+  reviewVersion?: number;
+  reviewStatus?: string;
+  workflowState?: string;
   revisions?: readonly AssessmentRevision[];
   fields: readonly { id: string; label: string; ai: string | null; human: string | null; evidenceIds: readonly string[] }[];
   evidence: readonly { id: string; label: string; text: string; sourceUrl?: string }[];
@@ -25,6 +29,10 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
   const [loaded,setLoaded]=useState<readonly ScreeningRecord[]>();
   const [failed,setFailed]=useState(false);
   const [retry,setRetry]=useState(0);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState<"screening.conflict"|"screening.lease"|"screening.validation"|"screening.saveError"|"screening.saved">();
+  const [history,setHistory]=useState<{id:string;revisions?:AssessmentRevision[];failed?:boolean}>();
+  const [historyRetry,setHistoryRetry]=useState(0);
   useEffect(()=>{
     if(supplied)return;
     const controller=new AbortController();
@@ -51,21 +59,61 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
     return ()=>controller.abort();
   },[supplied,retry]);
   const records=supplied??loaded;
+  const active=records?.find(r=>r.id===selected)??records?.[0];
+  const activeId=active?.id;
+  useEffect(()=>{
+    if(!activeId||supplied)return;
+    const controller=new AbortController();
+    setHistory({id:activeId});
+    fetch("/api/literature/screening?view=revisions&packageId="+encodeURIComponent(activeId),{signal:controller.signal,cache:"no-store",credentials:"same-origin"})
+      .then(async response=>{const body=await response.json();if(!response.ok||body.success!==true||!Array.isArray(body.data?.revisions))throw new Error("History unavailable");if(!controller.signal.aborted)setHistory({id:activeId,revisions:body.data.revisions});})
+      .catch(()=>{if(!controller.signal.aborted)setHistory({id:activeId,failed:true});});
+    return ()=>controller.abort();
+  },[activeId,retry,historyRetry,supplied]);
   if(!records&&failed)return <Notice>{t("screening.error")} <Button onClick={()=>setRetry(n=>n+1)}>{t("screening.retry")}</Button></Notice>;
   if(!records)return <div role="status">{t("screening.loading")}</div>;
   const record = records.find(r => r.id === selected) ?? records[0];
   if (!record) return <WorkspaceState state="empty">{t("screening.2")}</WorkspaceState>;
   const evidence = record.evidence.find(e => e.id === evidenceId);
-  const draft = drafts[record.id] ?? {};
+  const draftKey=JSON.stringify([record.id,record.screeningResultId,record.reviewVersion]);
+  const draft = drafts[draftKey] ?? {};
+  const editable=!supplied&&!!record.screeningResultId&&Number.isSafeInteger(record.reviewVersion)&&record.workflowState==="SCREENING_REVIEW";
+  const decision=draft.decision??record.fields.find(f=>f.id==="decision")?.human??"";
+  const comments=draft["review-note"]??record.fields.find(f=>f.id==="review-note")?.human??"";
+  function change(field:string,value:string){setDrafts(previous=>({...previous,[draftKey]:{...previous[draftKey],[field]:value}}));setMessage(undefined);}
+  async function submit(){
+    if(busy||!editable)return;
+    if(!["INCLUDE","EXCLUDE","REVIEW"].includes(decision)||comments.trim().length<3){setMessage("screening.validation");return;}
+    setBusy(true);setMessage(undefined);
+    const lockUrl="/api/v1/screening/records/"+encodeURIComponent(record.id)+"/lock";
+    let proof:{lock_token:string;fencing_token:string}|undefined;
+    try{
+      const lock=await fetch(lockUrl,{method:"POST",credentials:"same-origin"});
+      if(!lock.ok){setMessage(lock.status===423?"screening.lease":lock.status===409?"screening.conflict":"screening.saveError");return;}
+      const body=await lock.json();
+      if(body.success!==true||typeof body.data?.lock_token!=="string"||typeof body.data?.fencing_token!=="string")throw new Error("Invalid lease");
+      proof={lock_token:body.data.lock_token,fencing_token:body.data.fencing_token};
+      const response=await fetch("/api/literature/screening",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"review",input:{packageId:record.id,screeningResultId:record.screeningResultId,expectedVersion:record.reviewVersion,finalDecision:decision,status:decision==="INCLUDE"?"approved":decision==="EXCLUDE"?"excluded":"flagged",comments:comments.trim(),...proof}})});
+      const result=await response.json();
+      if(!response.ok||result.success!==true){setMessage(response.status===409?"screening.conflict":response.status===423?"screening.lease":response.status===400?"screening.validation":"screening.saveError");return;}
+      setDrafts(previous=>{const next={...previous};delete next[draftKey];return next;});
+      setMessage("screening.saved");setRetry(n=>n+1);
+    }catch{setMessage("screening.saveError");}
+    finally{
+      if(proof)await fetch(lockUrl,{method:"DELETE",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(proof)}).catch(()=>undefined);
+      setBusy(false);
+    }
+  }
   return <WorkspaceContainer panels={[
     { name: t("screening.3"), initialWidth: "23%", content: <div>
       {records.map(r => <div key={r.id}><Button variant="ghost" aria-pressed={record.id === r.id}
-        onClick={() => { select(r.id); showEvidence(undefined); }}>{r.title}</Button></div>)}
+        disabled={busy} onClick={() => { select(r.id); showEvidence(undefined); setMessage(undefined); }}>{r.title}</Button></div>)}
     </div> },
     { name: t("screening.4"), initialWidth: "46.2%", content: <div>
       <h2>{record.title}</h2>
       {record.evidence.filter(e=>e.id==="abstract").map(e=><Button key={e.id} variant="ghost" onClick={()=>showEvidence(e.id)}>{e.label}</Button>)}<Tag>{t("screening.5",{version:record.aiVersion})}</Tag>
-      <Notice>{t("screening.6")}</Notice>
+      <Notice>{t("screening.editScope")}</Notice>
+      <div>{t("screening.reviewState",{status:record.reviewStatus??"—",version:record.reviewVersion??"—"})}</div>
       <table style={{width:"100%",tableLayout:"fixed",borderCollapse:"collapse"}}>
         <thead><tr><th scope="col">{t("screening.7")}</th><th scope="col">{t("screening.8")}</th><th scope="col">{t("screening.9")}</th></tr></thead>
         <tbody>{record.fields.map(field => {
@@ -78,19 +126,20 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
               })}
             </th>
             <td style={{verticalAlign:"top",overflowWrap:"anywhere"}}>{field.ai ?? t("screening.11")}</td>
-            <td style={{verticalAlign:"top"}}><Multiline label={t("screening.12",{field:field.label})} value={value}
-              onChange={e => { const next = e.target.value; setDrafts(previous => ({...previous,[record.id]:{...previous[record.id],[field.id]:next}})); }}/>
+            <td style={{verticalAlign:"top"}}>{field.id==="decision"&&editable?<select aria-label={field.label} disabled={busy} value={decision} onChange={e=>change("decision",e.target.value)}><option value="">{t("screening.choose")}</option><option value="INCLUDE">INCLUDE</option><option value="EXCLUDE">EXCLUDE</option><option value="REVIEW">REVIEW</option></select>:field.id==="review-note"&&editable?<Multiline label={t("screening.12",{field:field.label})} disabled={busy} value={comments} onChange={e=>change(field.id,e.target.value)}/>:field.human??t("screening.11")}
               {value !== (field.human ?? "") && <Tag tone="warning">{t("screening.13")}</Tag>}
             </td>
           </tr>;
         })}</tbody>
       </table>
-      <Button disabled>{t("screening.14")}</Button>
+      {message&&<div role="status"><Notice>{t(message)}</Notice></div>}
+      <Button disabled={!editable||busy||message==="screening.conflict"} onClick={submit}>{t(busy?"screening.saving":"screening.14")}</Button>
+      <Button disabled={busy||!!supplied} onClick={()=>{setMessage(undefined);setRetry(n=>n+1);}}>{t("screening.reload")}</Button>
     </div> },
     { name: t("screening.15"), content: evidence ? <div>
       <h3>{evidence.label}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{evidence.text}</p>
       {evidence.sourceUrl?.startsWith("https://") && <a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}
     </div> : <WorkspaceState state="empty">{t("screening.17")}</WorkspaceState> },
-    { name: t("screening.18"), collapsed: true, initialWidth: "30.8%", content: <RevisionHistory key={record.id} revisions={record.revisions}/> }
+    { name: t("screening.18"), collapsed: true, initialWidth: "30.8%", content: <RevisionHistory key={record.id} revisions={supplied?record.revisions:history?.id===record.id?history.revisions:undefined} loading={!supplied&&(history?.id!==record.id||(!history.revisions&&!history.failed))} failed={!supplied&&history?.id===record.id&&history.failed} onRetry={()=>setHistoryRetry(n=>n+1)}/> }
   ]}/>;
 }
