@@ -86,12 +86,14 @@ export async function listReviewWorklist(input: {
        AND review.screening_result_id = screening.id
       LEFT JOIN application_users reviewer ON reviewer.id = review.reviewed_by
       WHERE workspace.tenant_id = $1
+        AND package.workspace_id = $2
+        AND package.environment = $3
         AND review.review_status = 'approved'
         AND review.final_decision = 'INCLUDE'
       ORDER BY workspace.updated_at DESC
-      LIMIT $2
+      LIMIT $4
     `,
-    [input.principal.tenantId, limit],
+    [input.principal.tenantId, input.principal.workspaceId, input.principal.environment, limit],
   );
 
   return result.rows.map((row) => {
