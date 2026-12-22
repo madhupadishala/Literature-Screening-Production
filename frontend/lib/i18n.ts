@@ -238,7 +238,11 @@ export const english = {
   "config.error":"Configuration history could not be loaded. Check workspace administration access.",
   "config.retry":"Retry",
   "config.unknown":"Unavailable",
-  "config.metadataOnly":"Only versions referenced by packages in this workspace and environment are shown. Comparison is limited to version metadata; configuration payloads and change reasons are withheld."
+  "config.metadataOnly":"Only versions referenced by packages in this workspace and environment are shown. Comparison is limited to version metadata; configuration payloads and change reasons are withheld.",
+  "medical.loading":"Loading authorized medical review records…",
+  "medical.error":"Medical review records could not be loaded.",
+  "medical.retry":"Retry",
+  "medical.versions":"QC version: {qc} · Medical review version: {medical} · Status: {status} · Workflow: {workflow}"
 } as const;
 export type MessageKey = keyof typeof english;
 export const locales = {en:"English",zh:"中文",ja:"日本語",es:"Español",fr:"Français",de:"Deutsch",pt:"Português",ko:"한국어",ar:"العربية",it:"Italiano",ru:"Русский",te:"తెలుగు",hi:"हिन्दी",bn:"বাংলা",ta:"தமிழ்",kn:"ಕನ್ನಡ"} as const;
