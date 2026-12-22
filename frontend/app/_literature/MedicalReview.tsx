@@ -41,10 +41,10 @@ export function MedicalReview({ records: supplied }: { records?: readonly Medica
   const [loaded,setLoaded]=useState<readonly MedicalReviewRecord[]>();
   const [failed,setFailed]=useState(false);
   const [retry,setRetry]=useState(0);
+  function reload(){setLoaded(undefined);setFailed(false);setRetry(n=>n+1);}
   useEffect(()=>{
     if(supplied)return;
     const controller=new AbortController();
-    setLoaded(undefined);setFailed(false);
     async function load(){
       const all=new Map<string,MedicalReviewRecord>();
       let offset:number|null=0;
@@ -67,7 +67,7 @@ export function MedicalReview({ records: supplied }: { records?: readonly Medica
     return ()=>controller.abort();
   },[supplied,retry]);
   const records=supplied??loaded;
-  if(!records)return <div role={failed?"alert":"status"}>{t(failed?"medical.error":"medical.loading")} {failed&&<Button onClick={()=>setRetry(n=>n+1)}>{t("medical.retry")}</Button>}</div>;
+  if(!records)return <div role={failed?"alert":"status"}>{t(failed?"medical.error":"medical.loading")} {failed&&<Button onClick={reload}>{t("medical.retry")}</Button>}</div>;
   const record = records.find(r => r.id === selected) ?? records[0];
   if (!record) return <WorkspaceState state="empty">{t("medical.empty")}</WorkspaceState>;
   const draftKey = JSON.stringify([record.id,record.version]);

@@ -37,10 +37,10 @@ export function ConfigVersioning({ versions: supplied }: { versions?: readonly C
   const [loaded,setLoaded]=useState<readonly ConfigVersion[]>();
   const [failed,setFailed]=useState(false);
   const [retry,setRetry]=useState(0);
+  function reload(){setLoaded(undefined);setFailed(false);setRetry(n=>n+1);}
   useEffect(()=>{
     if(supplied)return;
     const controller=new AbortController();
-    setLoaded(undefined);setFailed(false);
     fetch("/api/admin/configuration?view=workspace-history",{credentials:"same-origin",cache:"no-store",signal:controller.signal})
       .then(async response=>{
         const body=await response.json();
@@ -50,7 +50,7 @@ export function ConfigVersioning({ versions: supplied }: { versions?: readonly C
     return ()=>controller.abort();
   },[supplied,retry]);
   const versions=supplied??loaded;
-  if(!versions)return <div role={failed?"alert":"status"}>{t(failed?"config.error":"config.loading")} {failed&&<Button onClick={()=>setRetry(n=>n+1)}>{t("config.retry")}</Button>}</div>;
+  if(!versions)return <div role={failed?"alert":"status"}>{t(failed?"config.error":"config.loading")} {failed&&<Button onClick={reload}>{t("config.retry")}</Button>}</div>;
   const ordered = (versions ?? []).slice().sort((a,b) => b.versionNumber - a.versionNumber || b.timestamp.localeCompare(a.timestamp));
   const selected = ordered.find(v => v.id === selectedId) ?? ordered.find(v => v.status === "active") ?? ordered[0];
   const peers = selected ? ordered.filter(v => v.id !== selected.id && v.category === selected.category && v.scope === selected.scope) : [];

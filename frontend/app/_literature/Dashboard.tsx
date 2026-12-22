@@ -28,10 +28,10 @@ export function Dashboard({ snapshot: supplied }: { snapshot?: DashboardSnapshot
   const [loaded,setLoaded]=useState<DashboardSnapshot>();
   const [failed,setFailed]=useState(false);
   const [retry,setRetry]=useState(0);
+  function reload(){setLoaded(undefined);setFailed(false);setRetry(n=>n+1);}
   useEffect(()=>{
     if(supplied)return;
     const controller=new AbortController();
-    setLoaded(undefined);setFailed(false);
     fetch("/api/literature/dashboard",{credentials:"same-origin",cache:"no-store",signal:controller.signal})
       .then(async response=>{
         const body=await response.json();
@@ -45,13 +45,13 @@ export function Dashboard({ snapshot: supplied }: { snapshot?: DashboardSnapshot
     return ()=>controller.abort();
   },[supplied,retry]);
   const snapshot=supplied??loaded;
-  if(!snapshot)return <div role={failed?"alert":"status"}>{t(failed?"dashboard.error":"dashboard.loading")} {failed&&<Button onClick={()=>setRetry(n=>n+1)}>{t("dashboard.retry")}</Button>}</div>;
+  if(!snapshot)return <div role={failed?"alert":"status"}>{t(failed?"dashboard.error":"dashboard.loading")} {failed&&<Button onClick={reload}>{t("dashboard.retry")}</Button>}</div>;
   const active = categories.find(item => item.key === category)!;
   const queue = snapshot?.categories[category];
   return <WorkspaceContainer panels={[
     { name: t("dashboard.6"), initialWidth: "23%", content: <div style={{padding:"var(--nx-inset)"}}>
       <h2>{t("dashboard.7")}</h2>
-      {!supplied&&<Button onClick={()=>setRetry(n=>n+1)}>{t("dashboard.refresh")}</Button>}
+      {!supplied&&<Button onClick={reload}>{t("dashboard.refresh")}</Button>}
       <p>{snapshot ? t("dashboard.8",{asOf:snapshot.asOf}) : t("dashboard.9")}</p>
       {categories.map(item => {
         const metric = snapshot?.categories[item.key];
