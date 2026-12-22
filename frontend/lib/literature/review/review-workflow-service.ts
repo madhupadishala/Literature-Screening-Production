@@ -148,6 +148,55 @@ export async function listReviewWorklist(input: {
 }
 
 
+export async function listMedicalReviewComparison(input: {
+  principal: RequestPrincipal; limit: number; offset: number;
+}) {
+  const {principal,limit,offset}=input;
+  if(!principal.workspaceId || !principal.environment) throw new Error("Active workspace required.");
+  const result=await getPostgresPool().query<Record<string,unknown>>(
+    `SELECT w.id, p.id AS package_id,p.article_identity,s.result_payload,s.result_version,
+      q.final_decision AS qc_decision,q.comments AS qc_comments,q.review_version AS qc_version,
+      w.mr_review_status,workflow.workflow_state,
+      m.review_version,m.final_decision AS medical_decision,m.comments AS medical_comments,
+      m.reviewed_by, u.display_name AS reviewer_name
+    FROM literature_review_workspaces w
+    JOIN literature_packages p ON p.id=w.package_id AND p.tenant_id=w.tenant_id
+    JOIN literature_workflow_state workflow ON workflow.package_id=p.id AND workflow.tenant_id=p.tenant_id
+    JOIN screening_results s ON s.id=w.screening_result_id AND s.package_id=p.id AND s.tenant_id=p.tenant_id
+    JOIN screening_reviews q ON q.screening_result_id=s.id AND q.package_id=p.id AND q.tenant_id=p.tenant_id
+    LEFT JOIN literature_medical_reviews m ON m.review_workspace_id=w.id AND m.tenant_id=w.tenant_id
+    LEFT JOIN application_users u ON u.id=m.reviewed_by
+    WHERE p.tenant_id=$1 AND p.workspace_id=$2 AND p.environment=$3
+      AND q.review_status='approved' AND q.final_decision='INCLUDE'
+      AND NOT EXISTS (SELECT 1 FROM screening_results newer
+        WHERE newer.tenant_id=p.tenant_id AND newer.package_id=p.id
+        AND (newer.result_version,newer.created_at)>(s.result_version,s.created_at))
+    ORDER BY w.updated_at DESC,w.id DESC LIMIT $4 OFFSET $5`,
+    [principal.tenantId,principal.workspaceId,principal.environment,limit,offset]);
+  return result.rows.map(row=>{
+    const article=isRecord(row.article_identity)?row.article_identity:{};
+    const payload=isRecord(row.result_payload)?row.result_payload:{};
+    const ai=isRecord(payload.result)?payload.result:{};
+    const abstract=text(article.abstractText);
+    const evidence=abstract?[{id:"abstract",label:"Stored source abstract",text:abstract}]:[];
+    const field=(id:string,label:string,a:unknown,q:unknown,m:unknown)=>({
+      id,label,category:"other" as const,ai:text(a)||null,qc:text(q)||null,medical:text(m)||null,evidenceIds:[] as string[]
+    });
+    return {
+      id:String(row.id),articleId:String(row.package_id),title:text(article.title,"Untitled article"),
+      version:Number(row.review_version??0),aiVersion:String(row.result_version),
+      qcVersion:Number(row.qc_version),reviewStatus:text(row.mr_review_status),workflowState:text(row.workflow_state),
+      aiSummary:text(ai.reason)||null,
+      reviewer:row.reviewed_by?{id:String(row.reviewed_by),name:text(row.reviewer_name,String(row.reviewed_by))}:undefined,
+      fields:[
+        field("decision","Screening decision / medical disposition",ai.decision,row.qc_decision,row.medical_decision),
+        field("rationale","Assessment rationale",ai.reason,row.qc_comments,row.medical_comments),
+      ],
+      evidence
+    };
+  });
+}
+
 export interface ReviewWorkspaceDetail extends ReviewWorklistRecord {
   patientSegments: unknown[];
   labelAssessments: Array<{
