@@ -8,7 +8,7 @@ import {Section,Select,Dialog,Tag,Split} from "@/components/ui/operational/Contr
 import {Grid,type Column,type Command} from "@/components/ui/operational/Grid";
 import {Search} from "./Search";
 import {Evidence,type View} from "./Evidence";
-import {access,requests,stages,type Article,type SearchResult,type HitsPort,type Operation} from "./model";
+import {access,requests,stages,type Article,type SearchResult,type HitsPort,type Operation,type Preview} from "./model";
 import s from "./hits.module.css";
 
 const labelKeys: Record<string,MessageKey> = {"Article title":"hits.label1","DOI":"hits.label2","PMID":"hits.label3","Authors":"hits.label4","Primary author":"hits.label5","Journal":"hits.label6","Product":"hits.label7","Publication year":"hits.label8","Source / journal":"hits.label9","PMID / Source ID":"hits.label10","Transfer":"hits.label11","Sent":"hits.label12","Not sent":"hits.label13","Record scope":"hits.label14","Stage":"hits.label15","Country of incidence":"hits.label16","Unknown":"hits.label17","Primary product":"hits.label18","Full text":"hits.label19","FTA":"hits.label20","Owner":"hits.label21","Not reported":"hits.label22","Hits QC":"hits.label23","Next stage":"hits.label24","Source evidence":"hits.label25","Manual articles":"hits.label26","Hits Worklist":"hits.label27","Duplicate candidates":"hits.label28","Duplicate Search Results":"hits.label29","Update failed. Review ownership and the latest record version before retrying.":"hits.label30","Check duplicate":"hits.label31","Workspace-scoped lookup unavailable":"hits.label32","Authorized submission unavailable":"hits.label33","Update pending":"hits.label34","Restricted for this reviewer":"hits.label35","Already sent":"hits.label36","Review closed":"hits.label37","Send to Hits Worklist":"hits.label38","Self-assign":"hits.label39","Assign to user":"hits.label40","Update full text / FTA":"hits.label41","Resolve the processing failure first":"hits.label42","Manual Literature Search":"hits.label43","Assignment also sends to processing":"hits.label44","Transfer and assignment unavailable pending authorized handoff.":"hits.label45","No matching records.":"hits.label46","No search performed.":"hits.label47","Duplicate Search":"hits.label48","Duplicate Search Criteria":"hits.label49","Duplicate field":"hits.label50","Search current and archived records":"hits.label51","Source:ID or ID":"hits.label52","Title or identifier":"hits.label53","Candidates require comparison.":"hits.label54","Workspace-scoped archive search unavailable.":"hits.label55","No matching candidates.":"hits.label56","Enter criteria or check an article.":"hits.label57","Unavailable":"hits.label58","Find hits":"hits.label59","Find article, DOI, product…":"hits.label60","Workflow stage":"hits.label61","Retrieval origin":"hits.label62","Worklist unavailable. Authorized complete retrieval and clinical metadata are pending.":"hits.label63","Operational filtering unavailable":"hits.label64","Assign to reviewer":"hits.label65","Reviewer":"hits.label66","Full text access":"hits.label67","Full text request":"hits.label68","Updating…":"hits.label69","Assign":"hits.label70","Update":"hits.label71","Archived":"hits.label72","Current":"hits.label73","View Abstract":"hits.label74","View Article Details":"hits.label75","View Full Text":"hits.label76","Review Hits QC":"hits.label77","Source record ID":"hits.label78","All fields":"hits.label79","Current + archived":"hits.label80","Today":"hits.label81","All stages":"hits.label82","All origins":"hits.label83","All owners":"hits.label84","Manual":"hits.label85","Scheduled":"hits.label86","Me":"hits.label87","Unassigned":"hits.label88","Processing":"hits.label89"};
@@ -65,9 +65,10 @@ export interface AuthorizedHitsData {
  evidence: HitsPort["evidence"]; submit: HitsPort["submit"];
  candidates: (field:string,term:string,scope:string,source?:Article)=>Promise<Article[]>;
 }
-// Compatibility only: legacy preview fixtures are not consumed.
-export function ProductHits({data}:{data?:AuthorizedHitsData;preview?:unknown}){
+export function ProductHits({data:authorized,preview}:{data?:AuthorizedHitsData;preview?:Preview}){
  const {t}=useTranslation();
+ const [previewRows,setPreviewRows]=useState<Article[]>(preview?.rows??[]);
+ const data=useMemo<AuthorizedHitsData|undefined>(()=>preview?{rows:previewRows,reviewers:preview.reviewers,evidence:preview.evidence,candidates:async(field,term,scope,source)=>preview.candidates(previewRows,field,term,scope,source),submit:async op=>{const outcome=await preview.submit(op,previewRows);const updates=new Map(outcome.updated.map(row=>[row.id,row]));setPreviewRows(old=>op.kind==="transfer"?[...outcome.updated,...old]:old.map(row=>updates.get(row.id)??row));return outcome;}}:authorized,[preview,previewRows,authorized]);
  const [open,setOpen]=useState<Record<string,boolean>>({"1":true,"2":false,"2.1":true,"2.2":true,"3":true});
  const [records,store]=useState<(Article & {mine?:boolean})[]>(data?.rows??[]);
  const [readState,setReadState]=useState<"loading"|"ready"|"error">(data?"ready":"loading");
@@ -115,9 +116,9 @@ export function ProductHits({data}:{data?:AuthorizedHitsData;preview?:unknown}){
  const chosen=manual.rows.filter(x=>selected.has(x.id)&&!x.sent);
  const visible=useMemo(()=>records.filter(a=>
   (filter.stage===filters[0]||a.stage===filter.stage)&&(filter.origin===origins[0]||a.origin===filter.origin)&&
-  (filter.owner===defaults.owner||(filter.owner==="Me"?a.mine===true:filter.owner==="Unassigned"?!a.owner:filter.owner===a.owner))&&(!filter.search.trim()||
+  (filter.owner===defaults.owner||(filter.owner==="Me"?(a.mine===true||(!!preview&&a.owner==="Me")):filter.owner==="Unassigned"?(!a.owner|| (!!preview&&a.owner==="Unassigned")):filter.owner===a.owner))&&(!filter.search.trim()||
    [a.title,a.doi,a.pmid,a.sid,a.product,a.source,a.journal,a.year,a.owner,...a.authors,...a.countries??[]].join(" ").toLowerCase().includes(filter.search.trim().toLowerCase()))
- ),[records,filter]);
+ ),[records,filter,preview]);
  function section(number:string,title:string,summary?:string){
   return {number,title,summary,open:open[number],toggle:()=>setOpen({...open,[number]:!open[number]})}
  }
@@ -187,7 +188,7 @@ export function ProductHits({data}:{data?:AuthorizedHitsData;preview?:unknown}){
  return <div className={s.page}>
  {note&&<div role="status">{note}</div>}{!modal&&error&&<Notice>{error}</Notice>}
  <Section {...section("1",t("hits.label43"))}>
- <Search count={manual.rows.length} onResults={x=>{results(x);mark(new Set());if(panel?.area==="manual")show(undefined);inform("");fail("")}}>
+ <Search preview={preview} count={manual.rows.length} onResults={x=>{results(x);mark(new Set());if(panel?.area==="manual")show(undefined);inform("");fail("")}}>
  {manual.reports.map(x=><div role="status" key={x}>{x}</div>)}
  <div className={s.bar}>
  <b>{t("hits.selected",{count:chosen.length})}</b>
@@ -217,7 +218,7 @@ export function ProductHits({data}:{data?:AuthorizedHitsData;preview?:unknown}){
  <Input id="hits-query" label={t("hits.label59")} type="search" placeholder={t("hits.label60")} disabled={!workReady} value={filter.search} onChange={e=>change({...filter,search:e.target.value})}/>
  <Select label={t("hits.label61")} options={filters} disabled={!data} value={filter.stage} onChange={e=>change({...filter,stage:e.target.value})}/>
  <Select label={t("hits.label62")} options={origins} disabled={!data} value={filter.origin} onChange={e=>change({...filter,origin:e.target.value})}/>
- <Select label={t("hits.label21")} options={[defaults.owner,"Me","Unassigned",...owners]} disabled={!data} value={filter.owner} onChange={e=>change({...filter,owner:e.target.value})}/>
+ <Select label={t("hits.label21")} options={[defaults.owner,"Me","Unassigned",...owners.filter(owner=>!preview||!["Me","Unassigned"].includes(owner))]} disabled={!data} value={filter.owner} onChange={e=>change({...filter,owner:e.target.value})}/>
  </div>
  {readState==="loading"?<div role="status">{t("hits.worklistLoading")}</div>:readState==="error"?<Notice>{t("hits.worklistError")} <Button onClick={()=>setRetry(n=>n+1)}>{t("hits.worklistRetry")}</Button></Notice>:<div className={s.work}>{grid("work",visible,t("hits.label46"))}</div>}
  <div className={s.bar}><span className={s.hint}>{workReady?t("hits.loaded",{count:visible.length}):t("hits.label64")}</span>{t("hits.actions")}</div>
