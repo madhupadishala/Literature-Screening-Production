@@ -1,6 +1,6 @@
 "use client";
 import {useTranslation, type MessageKey} from "@/lib/i18n";
-import {useMemo,useState,useRef,useSyncExternalStore} from "react";
+import {useEffect,useMemo,useState,useRef,useSyncExternalStore} from "react";
 import {Button} from "@/components/ui/primitives/Button";
 import {Notice} from "@/components/ui/feedback/Feedback";
 import {Input} from "@/components/ui/forms/Fields";
@@ -69,7 +69,35 @@ export interface AuthorizedHitsData {
 export function ProductHits({data}:{data?:AuthorizedHitsData;preview?:unknown}){
  const {t}=useTranslation();
  const [open,setOpen]=useState<Record<string,boolean>>({"1":true,"2":false,"2.1":true,"2.2":true,"3":true});
- const [records,store]=useState(data?.rows??[]);
+ const [records,store]=useState<(Article & {mine?:boolean})[]>(data?.rows??[]);
+ const [readState,setReadState]=useState<"loading"|"ready"|"error">(data?"ready":"loading");
+ const [retry,setRetry]=useState(0);
+ useEffect(()=>{
+  if(data){store(data.rows);setReadState("ready");return;}
+  const controller=new AbortController();
+  store([]);setReadState("loading");
+  async function load(){
+   const all=new Map<string,Article & {mine?:boolean}>();
+   let offset:number|null=0;
+   while(offset!==null){
+    const response=await fetch("/api/literature/hits?limit=250&offset="+offset,{signal:controller.signal,credentials:"same-origin",cache:"no-store"});
+    if(!response.ok)throw new Error("Worklist request failed");
+    const body=await response.json();
+    if(body.success!==true||!Array.isArray(body.data?.rows))throw new Error("Invalid worklist response");
+    for(const row of body.data.rows){
+     if(typeof row.id!=="string"||typeof row.title!=="string"||!Array.isArray(row.authors))throw new Error("Invalid worklist row");
+     all.set(row.id,row);
+    }
+    const next=body.data.next;
+    if(next!==null&&(!Number.isSafeInteger(next)||next<=offset))throw new Error("Invalid pagination");
+    offset=next;
+   }
+   if(!controller.signal.aborted){store([...all.values()]);setReadState("ready");}
+  }
+  load().catch(()=>{if(!controller.signal.aborted){store([]);setReadState("error");}});
+  return ()=>controller.abort();
+ },[data,retry]);
+ const workReady=readState==="ready";
  const [manual,results]=useState<SearchResult>({rows:[],reports:[]});
  const [selected,mark]=useState(new Set<string>());
  const [field,choose]=useState(fields[0]),[scope,range]=useState(scopes[0]),[term,find]=useState("");
@@ -82,11 +110,12 @@ export function ProductHits({data}:{data?:AuthorizedHitsData;preview?:unknown}){
  const lock=useRef(false);
  const [error,fail]=useState(""),[note,inform]=useState("");
  const reviewers=data?.reviewers??[];
+ const owners=[...new Set(records.flatMap(a=>a.owner?[a.owner]:[]))];
  const closePanel=()=>show(undefined);
  const chosen=manual.rows.filter(x=>selected.has(x.id)&&!x.sent);
  const visible=useMemo(()=>records.filter(a=>
   (filter.stage===filters[0]||a.stage===filter.stage)&&(filter.origin===origins[0]||a.origin===filter.origin)&&
-  (filter.owner===defaults.owner||filter.owner===a.owner)&&(!filter.search.trim()||
+  (filter.owner===defaults.owner||(filter.owner==="Me"?a.mine===true:filter.owner==="Unassigned"?!a.owner:filter.owner===a.owner))&&(!filter.search.trim()||
    [a.title,a.doi,a.pmid,a.sid,a.product,a.source,a.journal,a.year,a.owner,...a.authors,...a.countries??[]].join(" ").toLowerCase().includes(filter.search.trim().toLowerCase()))
  ),[records,filter]);
  function section(number:string,title:string,summary?:string){
@@ -183,15 +212,15 @@ export function ProductHits({data}:{data?:AuthorizedHitsData;preview?:unknown}){
  <Section {...section("2.2",t("hits.label29"),candidates?t("hits.candidates",{count:candidates.length}):"")}>
  {grid("duplicate",candidates??[],candidates?t("hits.label56"):t("hits.label57"))}
  </Section></Section>
- <Section {...section("3",t("hits.label27"),data?t("hits.count",{shown:visible.length,total:records.length}):t("hits.label58"))}>
+ <Section {...section("3",t("hits.label27"),workReady?t("hits.count",{shown:visible.length,total:records.length}):t("hits.label58"))}>
  <div className={s.bar}>
- <Input id="hits-query" label={t("hits.label59")} type="search" placeholder={t("hits.label60")} disabled={!data} value={filter.search} onChange={e=>change({...filter,search:e.target.value})}/>
+ <Input id="hits-query" label={t("hits.label59")} type="search" placeholder={t("hits.label60")} disabled={!workReady} value={filter.search} onChange={e=>change({...filter,search:e.target.value})}/>
  <Select label={t("hits.label61")} options={filters} disabled={!data} value={filter.stage} onChange={e=>change({...filter,stage:e.target.value})}/>
  <Select label={t("hits.label62")} options={origins} disabled={!data} value={filter.origin} onChange={e=>change({...filter,origin:e.target.value})}/>
- <Select label={t("hits.label21")} options={[defaults.owner,"Me","Unassigned",...reviewers]} disabled={!data} value={filter.owner} onChange={e=>change({...filter,owner:e.target.value})}/>
+ <Select label={t("hits.label21")} options={[defaults.owner,"Me","Unassigned",...owners]} disabled={!data} value={filter.owner} onChange={e=>change({...filter,owner:e.target.value})}/>
  </div>
- <div className={s.work}>{grid("work",visible,data?t("hits.label46"):t("hits.label63"))}</div>
- <div className={s.bar}><span className={s.hint}>{data?t("hits.loaded",{count:visible.length}):t("hits.label64")}</span>{t("hits.actions")}</div>
+ {readState==="loading"?<div role="status">{t("hits.worklistLoading")}</div>:readState==="error"?<Notice>{t("hits.worklistError")} <Button onClick={()=>setRetry(n=>n+1)}>{t("hits.worklistRetry")}</Button></Notice>:<div className={s.work}>{grid("work",visible,t("hits.label46"))}</div>}
+ <div className={s.bar}><span className={s.hint}>{workReady?t("hits.loaded",{count:visible.length}):t("hits.label64")}</span>{t("hits.actions")}</div>
  </Section>
  {modal&&<Dialog title={modal.kind==="assign"?t("hits.label65"):t("hits.label41")} close={()=>{if(!busy)dialog(undefined)}}>
  <form onSubmit={e=>{
