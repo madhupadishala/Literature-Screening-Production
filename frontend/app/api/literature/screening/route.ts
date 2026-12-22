@@ -6,6 +6,7 @@ import { NEXUS_MODULES } from "@/lib/nexus/modules";
 import {
   executeScreening,
   listScreeningWorklist,
+  listScreeningComparison,
   saveScreeningReview,
 } from "@/lib/literature/screening/screening-workflow-service";
 import type {
@@ -30,6 +31,13 @@ export async function GET(request: NextRequest): Promise<Response> {
       PERMISSIONS.SEARCH_HISTORY_VIEW,
     );
     const rawLimit = Number(request.nextUrl.searchParams.get("limit") || 250);
+    if(request.nextUrl.searchParams.get("view")==="comparison"){
+      const offset=Number(request.nextUrl.searchParams.get("offset")||0);
+      if(!Number.isSafeInteger(offset)||offset<0)return Response.json({success:false,error:"Invalid offset."},{status:400});
+      const limit=Math.max(1,Math.min(500,Number.isFinite(rawLimit)?Math.trunc(rawLimit):250));
+      const records=await listScreeningComparison({principal,limit,offset});
+      return Response.json({success:true,data:{records,next:records.length===limit?offset+limit:null}},{headers:{"Cache-Control":"no-store"}});
+    }
     const records = await listScreeningWorklist({
       principal,
       limit: Number.isFinite(rawLimit) ? rawLimit : 250,
