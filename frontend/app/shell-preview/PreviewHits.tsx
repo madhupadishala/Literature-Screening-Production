@@ -92,7 +92,7 @@ function createPreview(scenario?:string):Preview{
  }
 }
 export function PreviewHits({scenario}:{scenario?:string}){
- return scenario==="off" ? <ProductHits/> : <FixtureScreen scenario={scenario}/>;
+ return <FixtureScreen scenario={scenario}/>;
 }
 function FixtureScreen({scenario}:{scenario?:string}){
  const [preview]=useState(()=>createPreview(scenario));
