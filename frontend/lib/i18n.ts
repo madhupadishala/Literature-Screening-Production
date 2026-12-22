@@ -209,7 +209,10 @@ export const english = {
   "hits.loaded": "{count} records · filtering loaded records",
   "hits.selectedRecords": "{count} selected records",
   "hits.updated": "Updated records: {count}",
-  "hits.actions": "Right-click or ••• for actions · Click row to select only"
+  "hits.actions": "Right-click or ••• for actions · Click row to select only",
+  "hits.worklistLoading": "Loading authorized worklist…",
+  "hits.worklistError": "Worklist could not be loaded.",
+  "hits.worklistRetry": "Retry"
 } as const;
 export type MessageKey = keyof typeof english;
 export const locales = {en:"English",zh:"中文",ja:"日本語",es:"Español",fr:"Français",de:"Deutsch",pt:"Português",ko:"한국어",ar:"العربية",it:"Italiano",ru:"Русский",te:"తెలుగు",hi:"हिन्दी",bn:"বাংলা",ta:"தமிழ்",kn:"ಕನ್ನಡ"} as const;
