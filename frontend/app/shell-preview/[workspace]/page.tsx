@@ -26,12 +26,13 @@ export async function generateMetadata(props: Props) {
 export default async function Preview(props: Props) {
   const { items, workspace, role, limited } = await previewScope(props);
   const scenario = (await props.searchParams).services;
+  const fixtures = await import("../fixtures");
   const Hits = process.env.NODE_ENV === "development" && workspace === "product-hits" && !limited
     ? (await import("../PreviewHits")).PreviewHits : null;
-  return <Literature {...{workspace, items}} hits={Hits ? <Hits key={scenario} scenario={scenario}/> : undefined} context={{
+  return <Literature {...{workspace, items}} dashboardSnapshot={fixtures.dashboardSnapshot} screeningRecords={limited ? [] : fixtures.screeningRecords} medicalReviewRecords={limited ? [] : fixtures.medicalReviewRecords} configVersions={limited ? [] : fixtures.configVersions} hits={Hits ? <Hits key={scenario} scenario={scenario}/> : undefined} context={{
     name: "Preview User", email: "preview@example.test", organization: "Example Pharmaceuticals",
     environment: "UAT", role,
-  }} preview={<><strong>Development preview</strong>
+  }} preview={<><strong>Development preview · SYNTHETIC DATA ONLY · No production writes</strong>
     <Link href={limited ? items[0].href.split("?")[0] : "?limited=1"}>{limited ? "Restore preview access" : "Limit preview access"}</Link>
   </>}/>;
 }
