@@ -227,7 +227,13 @@ export const english = {
   "screening.saving":"Submitting QC…",
   "screening.reload":"Reload assessment",
   "screening.historyLoading":"Loading assessment history…",
-  "screening.historyError":"Assessment history could not be loaded."
+  "screening.historyError":"Assessment history could not be loaded.",
+  "dashboard.loading":"Loading authorized exception snapshot…",
+  "dashboard.error":"Exception snapshot could not be loaded.",
+  "dashboard.retry":"Retry",
+  "dashboard.refresh":"Refresh snapshot",
+  "dashboard.disagreementScope":"Latest Screening AI decision versus recorded human decision only.",
+  "dashboard.pendingScope":"Hits review queue and Screening results awaiting or flagged for QC. Medical Review is not included."
 } as const;
 export type MessageKey = keyof typeof english;
 export const locales = {en:"English",zh:"中文",ja:"日本語",es:"Español",fr:"Français",de:"Deutsch",pt:"Português",ko:"한국어",ar:"العربية",it:"Italiano",ru:"Русский",te:"తెలుగు",hi:"हिन्दी",bn:"বাংলা",ta:"தமிழ்",kn:"ಕನ್ನಡ"} as const;
