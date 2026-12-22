@@ -221,8 +221,8 @@ async function queueRow(input: {
   packageId: string;
 }): Promise<ScreeningQueueRow> {
   const result = await getPostgresPool().query<ScreeningQueueRow>(
-    `${queueSql()} AND package.id = $2 LIMIT 1`,
-    [input.principal.tenantId, input.packageId],
+    `${queueSql()} AND package.id = $4 LIMIT 1`,
+    [input.principal.tenantId, input.principal.workspaceId, input.principal.environment, input.packageId],
   );
   if (!result.rows[0]) throw new Error("Screening package was not found in the active tenant.");
   return result.rows[0];
@@ -309,6 +309,8 @@ function queueSql(): string {
       LIMIT 1
     ) source ON true
     WHERE package.tenant_id = $1
+      AND package.workspace_id = $2::uuid
+      AND package.environment = $3
       AND (
         workflow.workflow_state <> 'HITS_COMPLETE'
         OR hits_review.review_status = 'approved'
@@ -321,14 +323,52 @@ function queueSql(): string {
   `;
 }
 
+function comparison(row: ScreeningQueueRow) {
+  const payload = recordValue(row.result_payload);
+  const ai = row.result_id ? recordValue(payload.result) : {};
+  const regulatory = recordValue(ai.regulatoryEvidence);
+  const execution = recordValue(payload.aiExecution);
+  const evidence: {id:string;label:string;text:string}[] = [];
+  const fields: {id:string;label:string;ai:string|null;human:string|null;evidenceIds:string[]}[] = [];
+  const add = (id:string,label:string,value:unknown,human:unknown,quote?:unknown) => {
+    const excerpt = text(quote);
+    const evidenceIds:string[] = [];
+    // Only link a verbatim excerpt verified against the stored source abstract.
+    if(excerpt && row.source_abstract?.includes(excerpt)){
+      evidence.push({id:id+"-source",label:"Source abstract excerpt",text:excerpt});
+      evidenceIds.push(id+"-source");
+    }
+    fields.push({id,label,ai:text(value)||null,human:text(human)||null,evidenceIds});
+  };
+  add("decision","Screening decision",ai.decision,row.final_decision);
+  add("reason","Screening reason",ai.reason,null);
+  add("publication","Publication classification",regulatory.publicationClassification,null,regulatory.publicationClassificationEvidence);
+  add("country","Country of incidence",regulatory.countryOfIncidence,null,regulatory.countryOfIncidenceEvidence);
+  add("patient","Patient identifiability status",regulatory.patientPiiStatus,null,regulatory.patientPiiEvidence);
+  add("review-note","Human review rationale",null,row.comments);
+  if(row.source_abstract) evidence.push({id:"abstract",label:"Source abstract",text:row.source_abstract});
+  return {id:row.package_id,title:row.source_title||text(row.article_identity?.title,"—"),
+    aiVersion:row.result_id ? [text(execution.model),String(row.result_version)].filter(Boolean).join(" / ") : "—",
+    fields,evidence};
+}
+
+export async function listScreeningComparison(input:{principal:RequestPrincipal;limit:number;offset:number}) {
+  if(!input.principal.workspaceId) throw new Error("Active workspace required.");
+  const result=await getPostgresPool().query<ScreeningQueueRow>(
+    `${queueSql()} ORDER BY package.updated_at DESC, package.id LIMIT $4 OFFSET $5`,
+    [input.principal.tenantId,input.principal.workspaceId,input.principal.environment,input.limit,input.offset]
+  );
+  return result.rows.map(comparison);
+}
+
 export async function listScreeningWorklist(input: {
   principal: RequestPrincipal;
   limit?: number;
 }): Promise<ScreeningWorklistRecord[]> {
   const limit = Math.max(1, Math.min(input.limit ?? 250, 500));
   const result = await getPostgresPool().query<ScreeningQueueRow>(
-    `${queueSql()} ORDER BY package.updated_at DESC LIMIT $2`,
-    [input.principal.tenantId, limit],
+    `${queueSql()} ORDER BY package.updated_at DESC, package.id LIMIT $4`,
+    [input.principal.tenantId, input.principal.workspaceId, input.principal.environment, limit],
   );
   return result.rows.map(mapQueueRow);
 }
