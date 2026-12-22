@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation, type MessageKey } from "@/lib/i18n";
 import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Workspace";
 import { Button } from "@/components/ui/primitives/Button";
@@ -19,17 +19,39 @@ export type DashboardException = {
 };
 export type DashboardSnapshot = {
   asOf: string;
-  categories: Partial<Record<Category, { count: number; items: readonly DashboardException[] }>>;
+  categories: Partial<Record<Category, { count: number; items: readonly DashboardException[] } | null>>;
 };
 
-export function Dashboard({ snapshot }: { snapshot?: DashboardSnapshot }) {
+export function Dashboard({ snapshot: supplied }: { snapshot?: DashboardSnapshot }) {
   const { t } = useTranslation();
   const [category, select] = useState<Category>("overdue");
+  const [loaded,setLoaded]=useState<DashboardSnapshot>();
+  const [failed,setFailed]=useState(false);
+  const [retry,setRetry]=useState(0);
+  useEffect(()=>{
+    if(supplied)return;
+    const controller=new AbortController();
+    setLoaded(undefined);setFailed(false);
+    fetch("/api/literature/dashboard",{credentials:"same-origin",cache:"no-store",signal:controller.signal})
+      .then(async response=>{
+        const body=await response.json();
+        if(!response.ok||body.success!==true||typeof body.data?.asOf!=="string"||!body.data.categories)throw new Error("Invalid snapshot");
+        for(const {key} of categories){
+          const metric=body.data.categories[key];
+          if(metric!=null&&(!Number.isSafeInteger(metric.count)||metric.count<0||!Array.isArray(metric.items)))throw new Error("Invalid metric");
+        }
+        if(!controller.signal.aborted)setLoaded(body.data);
+      }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+    return ()=>controller.abort();
+  },[supplied,retry]);
+  const snapshot=supplied??loaded;
+  if(!snapshot)return <div role={failed?"alert":"status"}>{t(failed?"dashboard.error":"dashboard.loading")} {failed&&<Button onClick={()=>setRetry(n=>n+1)}>{t("dashboard.retry")}</Button>}</div>;
   const active = categories.find(item => item.key === category)!;
   const queue = snapshot?.categories[category];
   return <WorkspaceContainer panels={[
     { name: t("dashboard.6"), initialWidth: "23%", content: <div style={{padding:"var(--nx-inset)"}}>
       <h2>{t("dashboard.7")}</h2>
+      {!supplied&&<Button onClick={()=>setRetry(n=>n+1)}>{t("dashboard.refresh")}</Button>}
       <p>{snapshot ? t("dashboard.8",{asOf:snapshot.asOf}) : t("dashboard.9")}</p>
       {categories.map(item => {
         const metric = snapshot?.categories[item.key];
@@ -49,6 +71,8 @@ export function Dashboard({ snapshot }: { snapshot?: DashboardSnapshot }) {
             <td>{item.title}<div>{item.id}</div></td><td>{item.detail}</td><td>{item.owner ?? t("dashboard.19")}</td><td>{item.dueAt ?? t("dashboard.19")}</td>
           </tr>)}</tbody>
         </table></div>}
+      {category==="disagreement"&&<p>{t("dashboard.disagreementScope")}</p>}
+      {category==="qcPending"&&<p>{t("dashboard.pendingScope")}</p>}
       {queue && <p>{t("dashboard.20",{shown:queue.items.length,total:queue.count})}</p>}
     </div> }
   ]}/>;
