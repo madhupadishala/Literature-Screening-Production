@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "@/lib/i18n";
 import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Workspace";
 import { Button } from "@/components/ui/primitives/Button";
@@ -12,10 +12,10 @@ export interface ConfigVersion {
   readonly versionNumber: number;
   readonly category: string;
   readonly scope: string;
-  readonly status: "draft" | "active" | "archived";
-  readonly author: string;
+  readonly status: "draft" | "validated" | "approved" | "active" | "superseded" | "retired" | "rejected" | "archived";
+  readonly author: string | null;
   readonly timestamp: string;
-  readonly changeSummary: string;
+  readonly changeSummary: string | null;
   readonly snapshot: Readonly<Record<string, ConfigValue>>;
 }
 
@@ -29,11 +29,28 @@ function display(value: ConfigValue | undefined, missing: string) {
   return value === undefined ? missing : JSON.stringify(value, null, 2);
 }
 
-export function ConfigVersioning({ versions }: { versions?: readonly ConfigVersion[] }) {
+export function ConfigVersioning({ versions: supplied }: { versions?: readonly ConfigVersion[] }) {
   const { t } = useTranslation();
   const [selectedId, select] = useState("");
   const [baselineId, baseline] = useState("");
   const [changesOnly, filter] = useState(true);
+  const [loaded,setLoaded]=useState<readonly ConfigVersion[]>();
+  const [failed,setFailed]=useState(false);
+  const [retry,setRetry]=useState(0);
+  useEffect(()=>{
+    if(supplied)return;
+    const controller=new AbortController();
+    setLoaded(undefined);setFailed(false);
+    fetch("/api/admin/configuration?view=workspace-history",{credentials:"same-origin",cache:"no-store",signal:controller.signal})
+      .then(async response=>{
+        const body=await response.json();
+        if(!response.ok||body.success!==true||!Array.isArray(body.data?.versions)||body.data.metadataOnly!==true)throw new Error("Invalid history response");
+        if(!controller.signal.aborted)setLoaded(body.data.versions);
+      }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+    return ()=>controller.abort();
+  },[supplied,retry]);
+  const versions=supplied??loaded;
+  if(!versions)return <div role={failed?"alert":"status"}>{t(failed?"config.error":"config.loading")} {failed&&<Button onClick={()=>setRetry(n=>n+1)}>{t("config.retry")}</Button>}</div>;
   const ordered = (versions ?? []).slice().sort((a,b) => b.versionNumber - a.versionNumber || b.timestamp.localeCompare(a.timestamp));
   const selected = ordered.find(v => v.id === selectedId) ?? ordered.find(v => v.status === "active") ?? ordered[0];
   const peers = selected ? ordered.filter(v => v.id !== selected.id && v.category === selected.category && v.scope === selected.scope) : [];
@@ -47,22 +64,23 @@ export function ConfigVersioning({ versions }: { versions?: readonly ConfigVersi
   }).filter(row => !changesOnly || row.changed);
   return <WorkspaceContainer panels={[
     { name: t("config.2"), initialWidth: "35%", content: <div style={{padding:"var(--nx-inset)"}}>
+      {!supplied&&<p>{t("config.metadataOnly")}</p>}
       {!versions ? <WorkspaceState state="empty">{t("config.3")}</WorkspaceState> :
         !ordered.length ? <WorkspaceState state="empty">{t("config.4")}</WorkspaceState> :
         ordered.map(v => <div key={v.id} style={{borderBottom:"var(--nx-rule)",paddingBlock:"var(--nx-gap)"}}>
           <Button variant="ghost" aria-pressed={selected?.id === v.id} onClick={() => {select(v.id);baseline("");}}>{t("config.5",{number:v.versionNumber,category:v.category})}</Button>
-          <Tag tone={v.status === "active" ? "done" : "neutral"}>{t(v.status === "draft" ? "config.22" : v.status === "active" ? "config.23" : "config.24")}</Tag>
-          <div>{v.scope} · {v.author}</div><time dateTime={v.timestamp}>{v.timestamp}</time>
+          <Tag tone={v.status === "active" ? "done" : "neutral"}>{v.status}</Tag>
+          <div>{v.scope} · {v.author??t("config.unknown")}</div><time dateTime={v.timestamp}>{v.timestamp}</time>
         </div>)}
     </div> },
     { name: t("config.6"), content: <div style={{padding:"var(--nx-inset)",minWidth:0,overflowWrap:"anywhere"}}>
       {selected ? <>
         <h2>{t("config.5",{number:selected.versionNumber,category:selected.category})}</h2>
-        <Tag tone={selected.status === "active" ? "done" : "neutral"}>{t(selected.status === "draft" ? "config.22" : selected.status === "active" ? "config.23" : "config.24")}</Tag>
-        <p>{selected.scope} · {selected.author} · {selected.timestamp}</p><p>{selected.changeSummary}</p><p>{t("config.7",{id:selected.id})}</p>
+        <Tag tone={selected.status === "active" ? "done" : "neutral"}>{selected.status}</Tag>
+        <p>{selected.scope} · {selected.author??t("config.unknown")} · {selected.timestamp}</p><p>{selected.changeSummary??t("config.unknown")}</p><p>{t("config.7",{id:selected.id})}</p>
         <label>{t("config.8")} <select value={previous?.id ?? ""} onChange={e => baseline(e.target.value)}>
           <option value="" disabled>{t("config.9")}</option>
-          {peers.map(v => <option key={v.id} value={v.id}>{t("config.10",{number:v.versionNumber,status:t(v.status === "draft" ? "config.22" : v.status === "active" ? "config.23" : "config.24")})}</option>)}
+          {peers.map(v => <option key={v.id} value={v.id}>{t("config.10",{number:v.versionNumber,status:v.status})}</option>)}
         </select></label>
         {previous ? <>
           <label><input type="checkbox" checked={changesOnly} onChange={e => filter(e.target.checked)}/> {t("config.11")}</label>
