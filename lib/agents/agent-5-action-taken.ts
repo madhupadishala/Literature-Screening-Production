@@ -165,7 +165,7 @@ export class ActionTakenAgent extends BaseAgent {
     const normalizedAction = this.normalizeActionTaken(actionTaken);
 
     // Calculate time to action
-    let timeToActionDays: number | null = null;
+    let timeToActionDays: number | undefined;
     if (drug_exposure.therapy_end && adverse_event.onset_date) {
       const eventDate = new Date(adverse_event.onset_date);
       const actionDate = new Date(drug_exposure.therapy_end);

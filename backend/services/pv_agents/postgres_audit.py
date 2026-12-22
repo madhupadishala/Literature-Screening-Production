@@ -30,7 +30,7 @@ class PostgresAuditStore:
         record = {**output, "audit_id": audit_id}
         try:
             with psycopg.connect(self.database_url, connect_timeout=8) as db:
-                db.execute("""INSERT INTO pv_agent_service_audit
+                db.execute("""INSERT INTO public.pv_agent_service_audit
                     (audit_id, tenant_id, client_id, workspace_id, request_id, agent,
                      input_sha256, output_json)
                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""", (

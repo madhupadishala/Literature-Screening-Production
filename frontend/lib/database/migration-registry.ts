@@ -253,4 +253,5 @@ export const REQUIRED_DATABASE_MIGRATIONS: readonly RequiredMigration[] = [
     required: true,
   },
   { id: "042", name: "Nexus Agent Workflow Runs", filename: "042_nexus_agent_workflow_runs.sql", required: true },
+  { id: "044", name: "Service Audit", filename: "044_service_audit.sql", required: true },
 ] as const;

@@ -1,6 +1,7 @@
+import { compileSource } from './compile-source.mjs';
 import assert from 'node:assert/strict';
 import { test,beforeEach } from 'node:test';
-import { registerHooks,stripTypeScriptTypes } from 'node:module';
+import { registerHooks } from 'node:module';
 import { readFileSync,existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -22,7 +23,7 @@ registerHooks({resolve(s,c,next){
   if(s.startsWith('@/'))return {url:new URL(s.slice(2)+'.ts',root).href,shortCircuit:true};
   if(s.startsWith('.')&&c.parentURL?.endsWith('.ts')){const u=new URL(s+'.ts',c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true};}
   return next(s,c);
-},load(url,c,next){if(new URL(url).pathname.endsWith('.ts'))return {format:'module',source:stripTypeScriptTypes(readFileSync(fileURLToPath(url),'utf8'),{mode:'transform'}),shortCircuit:true};return next(url,c);}});
+},load(url,c,next){if(new URL(url).pathname.endsWith('.ts'))return {format:'module',source:compileSource(url),shortCircuit:true};return next(url,c);}});
 const {runDocumentAgentWorkflow}=await import(new URL('lib/safety/agent-workflow/agent-workflow-service.ts',root));
 const principal={tenantId:'tenant-uuid',tenantKey:'tenant-a',workspaceId:'workspace-a',environment:'UAT',userId:'reviewer'};
 const input={principal,intakeRecordId:'intake-a',requestId:'synthetic-request',reason:'Synthetic controlled pipeline test'};

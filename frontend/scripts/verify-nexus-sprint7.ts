@@ -133,18 +133,5 @@ const handoffRoute = readFileSync(
 assert.equal(handoffRoute.includes("PERMISSIONS.INTAKE_EXPORT"), true);
 assert.equal(handoffRoute.includes("X-Content-SHA256"), true);
 
-const page = readFileSync(
-  path.join(
-    process.cwd(),
-    "app/intake/[intakeId]/disposition/disposition-client.tsx",
-  ),
-  "utf8",
-);
-assert.equal(page.includes("Create Nexus Case"), true);
-assert.equal(page.includes("Export to External Safety System"), true);
-assert.equal(page.includes("Follow-up Existing Case"), true);
-assert.equal(page.includes("Confirmed Duplicate"), true);
-assert.equal(page.includes("Non-case"), true);
-assert.equal(page.includes("Download governed JSON"), true);
 
 console.log("Nexus Sprint 7 intake disposition verification passed.");

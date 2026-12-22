@@ -9,7 +9,7 @@ from wsgiref.simple_server import make_server
 from backend.services.pv_agents.service import create_application
 
 
-def main():
+def main(*, retriever=None):
     host = os.environ.get("NEXUS_PV_BIND_HOST", "127.0.0.1")
     if host != "127.0.0.1":
         raise RuntimeError("Development WSGI launcher must bind loopback only")
@@ -19,6 +19,8 @@ def main():
     if os.environ.get("NEXUS_PV_AGENTS_ENABLED") != "true":
         raise RuntimeError("Explicit staging-only enablement required")
     app = create_application()
+    if retriever is not None:
+        app.drug_agent.knowledge_router.retriever = retriever
     with make_server(host, port, app) as server:
         print(f"Nexus PV service ready on loopback:{port}", flush=True)
         server.serve_forever()

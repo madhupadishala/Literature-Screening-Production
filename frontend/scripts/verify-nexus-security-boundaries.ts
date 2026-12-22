@@ -62,13 +62,13 @@ assert.ok(guard.includes("context.sessionId !== identity.sessionId"), "Cross-ses
 assert.ok(guard.includes("resolveTenantForIdentity"), "Tenant membership must be re-read after context selection.");
 assert.ok(guard.includes("evaluateWorkspaceModuleAccess"), "Workspace/module authority must be re-read.");
 
-const legacyPrincipal = read("lib/rbac/request-principal.ts");
-assert.ok(legacyPrincipal.includes('process.env.NODE_ENV !== "production"'));
-assert.ok(legacyPrincipal.includes("allowTrustedIdentityHeaders"));
-assert.ok(
-  legacyPrincipal.includes("tenantKey && email && allowTrustedIdentityHeaders()"),
-  "Trusted identity headers must be explicitly gated to non-production.",
-);
+const principal = read("lib/rbac/request-principal.ts");
+assert.doesNotMatch(principal, /headers|allowTrustedIdentityHeaders|ALLOW_LOCAL_BOOTSTRAP_PRINCIPAL/i);
+for (const check of [
+  "await requireIdentitySession(request)", "validateNexusContextToken(raw)",
+  "context.userId !== identity.userId", "context.sessionId !== identity.sessionId",
+  "await resolveTenantForIdentity", "await evaluateWorkspaceModuleAccess", "if (!access.allowed)",
+]) assert.ok(principal.includes(check), check);
 
 const session = read("lib/auth/identity-session-service.ts");
 assert.ok(session.includes('createHash("sha256")'));

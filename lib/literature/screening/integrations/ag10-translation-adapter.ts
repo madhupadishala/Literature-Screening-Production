@@ -5,57 +5,14 @@
  * Provides medical translation with AG10's service.
  */
 
-import { SupportedLanguage } from '../../../infrastructure/nllb-translator';
+import type { SupportedLanguage } from '../../../../Agentic_AI/AG10_Translation/src/canonical/frontend/lib/literature/translation/translation-types';
 
-// ============================================================================
-// TYPES (matching AG10's translation-types.ts)
-// ============================================================================
-
-interface MedicalTranslationRequest {
-  tenantId: string;
-  sourceText: string;
-  targetLanguage?: string;
-  sourceLanguage?: string;
-  preserveTerms?: string[];
+function supported(value: string | undefined): value is SupportedLanguage {
+  return !!value && ["en","ja","ko","zh","es","pt","fr","de","ru"].includes(value);
 }
-
-interface MedicalTranslationResult {
-  tenantId: string;
-  id: string;
-  sourceLanguage: string;
-  targetLanguage: string;
-  originalText: string;
-  translatedText: string;
-  preservedTerms: string[];
-  confidence: number; // 0-100
-  translatedAt: string;
-}
-
-// ============================================================================
-// ADAPTER (not implementing NllbTranslator - different interface)
-// ============================================================================
 
 export class AG10TranslationAdapter {
-  private translationService: any;
-  private initialized = false;
-
-  constructor() {
-    // Lazy load AG10 to avoid import issues
-  }
-
-  private async ensureInitialized(): Promise<void> {
-    if (this.initialized) return;
-
-    try {
-      const ag10Module = await import('../../../../Agentic_AI/AG10_Translation/src/canonical/frontend/lib/literature/translation/medical-translation-service.js');
-      this.translationService = ag10Module.medicalTranslationService;
-      this.initialized = true;
-    } catch (err) {
-      console.warn('[AG10Adapter] Could not load AG10, using mock:', err);
-      this.translationService = null;
-      this.initialized = true;
-    }
-  }
+  constructor(private readonly tenantId?: string) {}
 
   /**
    * Translate text using AG10 MedicalTranslationService
@@ -73,30 +30,12 @@ export class AG10TranslationAdapter {
     confidence: number; // 0-1
     preservedTerms: string[];
   }> {
-    await this.ensureInitialized();
-
-    if (!this.translationService) {
-      // Fallback mock
-      return {
-        originalText: text,
-        translatedText: sourceLanguage === targetLanguage ? text : `[MOCK ${sourceLanguage || 'auto'}→${targetLanguage}] ${text}`,
-        sourceLanguage: sourceLanguage || 'auto',
-        targetLanguage,
-        translationStatus: 'SUCCESS',
-        confidence: 0.95,
-        preservedTerms: [],
-      };
-    }
-
-    const request: any = {
-      tenantId: 'default',
-      sourceText: text,
-      targetLanguage,
-      sourceLanguage,
-      preserveTerms: [],
-    };
-
-    const result = this.translationService.translate(request);
+    if (!this.tenantId) throw new Error("AG10 tenant scope required");
+    if (!supported(sourceLanguage) || !supported(targetLanguage)) throw new Error("Unsupported translation language");
+    const { medicalTranslationService } = await import('../../../../Agentic_AI/AG10_Translation/src/canonical/frontend/lib/literature/translation/medical-translation-service.js');
+    const result = medicalTranslationService.translate({
+      tenantId: this.tenantId, sourceText: text, targetLanguage, sourceLanguage, preserveTerms: [],
+    });
 
     return {
       originalText: result.originalText,
@@ -113,7 +52,7 @@ export class AG10TranslationAdapter {
    * Detect language (uses heuristic since AG10's detector is internal)
    */
   async detectLanguage(text: string): Promise<{ language: string; confidence: number }> {
-    await this.ensureInitialized();
+
 
     // Simple heuristic fallback
     const lang = this.heuristicDetect(text);
@@ -145,6 +84,6 @@ export class AG10TranslationAdapter {
 // FACTORY
 // ============================================================================
 
-export function createAG10TranslationAdapter(): AG10TranslationAdapter {
-  return new AG10TranslationAdapter();
+export function createAG10TranslationAdapter(tenantId?: string): AG10TranslationAdapter {
+  return new AG10TranslationAdapter(tenantId);
 }

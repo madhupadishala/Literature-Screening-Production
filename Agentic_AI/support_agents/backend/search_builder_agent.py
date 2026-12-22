@@ -4,10 +4,14 @@ import json
 from pathlib import Path
 from typing import Any
 
-from product_resolver_agent import resolve_product, build_search_terms
+if __name__ == "__main__" and not __package__:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from Agentic_AI.support_agents.backend.product_resolver_agent import resolve_product, build_search_terms
 
 
-TEMPLATE_PATH = Path("backend/knowledge/search_templates/templates.json")
+TEMPLATE_PATH = Path(__file__).resolve().parents[3] / "backend/knowledge/search_templates/templates.json"
 
 
 def load_templates(path: Path = TEMPLATE_PATH) -> list[dict[str, Any]]:

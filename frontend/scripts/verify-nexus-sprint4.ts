@@ -105,14 +105,6 @@ assert.equal(
   true,
 );
 
-const page = readFileSync(
-  path.join(process.cwd(), "app/intake/page.tsx"),
-  "utf8",
-);
-assert.equal(page.includes("Source Review & Extraction Workspace"), true);
-assert.equal(page.includes("Open original source"), true);
-assert.equal(page.includes("Accept edited"), true);
-assert.equal(page.includes("Verify source review"), true);
 
 const extractorSource = readFileSync(
   path.join(process.cwd(), "lib/safety/intake/pv-suggestion-extractor.ts"),

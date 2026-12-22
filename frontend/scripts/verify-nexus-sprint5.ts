@@ -160,17 +160,5 @@ assert.equal(service.includes("UPDATE safety_review_tasks"), true);
 assert.equal(service.includes("READY_FOR_DUPLICATE_REVIEW"), true);
 assert.equal(service.includes("CREATE Nexus Case"), false);
 
-const client = readFileSync(
-  path.join(
-    process.cwd(),
-    "app/intake/[intakeId]/triage/triage-client.tsx",
-  ),
-  "utf8",
-);
-assert.equal(client.includes("Four ICSR Criteria"), true);
-assert.equal(client.includes("Seriousness"), true);
-assert.equal(client.includes("Special Situations"), true);
-assert.equal(client.includes("Follow-up required"), true);
-assert.equal(client.includes("Finalize triage assessment"), true);
 
 console.log("Nexus Sprint 5 ICSR validity and triage verification passed.");

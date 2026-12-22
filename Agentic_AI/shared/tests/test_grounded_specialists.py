@@ -52,3 +52,10 @@ class GroundedSpecialistTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+def test_missing_or_malformed_aesi_list_does_not_imply_negative_assessment():
+    for documents in ([], [{"knowledge_type": "aesi_list", "content": "invalid"}]):
+        result = GROUNDED_BINDINGS["AG16"]({"text": "Synthetic event."},
+                                         SimpleNamespace(approved_documents=documents))
+        assert result["available"] is False and result["requires_human_review"]

@@ -1,0 +1,144 @@
+.button, .frame input {
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+.button, .field, .choices, .loading { font-size: var(--nx-text); }
+.button, .loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nx-inset);
+  min-height: max(1.5em, var(--nx-control));
+  padding: 0 var(--nx-inset);
+  white-space: nowrap;
+}
+.button { cursor: pointer; font-weight: var(--nx-medium); }
+.button[data-variant=primary] { min-width: var(--nx-button-min); gap: var(--nx-action-gap); background: var(--nx-action); color: var(--nx-surface); }
+.button[data-variant=secondary] { background: var(--nx-secondary); color: var(--nx-surface); }
+.button[data-variant=ghost] { color: var(--nx-action); }
+.button:enabled:hover { background: var(--nx-section); }
+.button[data-variant=primary]:enabled:hover { background: var(--nx-hover); }
+.button[data-variant=secondary]:enabled:hover { background: var(--nx-ink); }
+.button[data-variant=primary]:enabled:active { background: var(--nx-pressed); }
+.button:disabled { color: var(--nx-muted); background: var(--nx-divider); cursor: not-allowed; }
+.button svg {
+  width: var(--nx-icon);
+  height: var(--nx-icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+.button[data-variant=icon] { width: var(--nx-control); padding: 0; }
+.field {
+  display: grid;
+  grid-template-columns: var(--nx-columns);
+  align-items: center;
+  gap: var(--nx-gap);
+}
+.field label { font-weight: var(--nx-medium); }
+.frame {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  background: var(--nx-surface);
+  outline: 1px solid var(--nx-outline);
+  outline-offset: -1px;
+}
+.frame input {
+  min-width: 0;
+  flex: 1;
+  padding: 0 var(--nx-inset);
+  height: max(1.5em, var(--nx-control));
+}
+.frame input:read-only { background: var(--nx-canvas); }
+.frame[data-invalid=true] { outline-color: var(--nx-error); }
+.frame input:focus-visible { outline: none; }
+.frame:has(input:focus-visible) { box-shadow: 0 0 0 1px var(--nx-surface), 0 0 0 3px var(--nx-action); }
+.reason { position: relative; display: flex; }
+.reason button span {
+  color: var(--nx-surface);
+  background: var(--nx-error);
+  border-radius: 50%;
+  width: var(--nx-icon);
+  line-height: var(--nx-icon);
+  font-weight: var(--nx-semibold);
+}
+.reason [role=tooltip] {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  max-width: min(240px, 60vw);
+  background: var(--nx-shell);
+  color: var(--nx-surface);
+  line-height: 1.25;
+  padding: var(--nx-gap) var(--nx-inset);
+  z-index: 1;
+}
+.field:not(.field + .field) .reason [role=tooltip] { top: auto; bottom: 100%; }
+
+.notice {
+  padding: var(--nx-inset);
+  border-inline-start: 3px solid var(--nx-error);
+  background: var(--nx-canvas);
+}
+.notice:has(ul) { padding-block: 4px; font-size: var(--nx-text-compact); }
+.notice ul { display: flex; flex-wrap: wrap; column-gap: var(--nx-space); list-style: none; margin: 0; padding: 0; }
+.notice a { color: var(--nx-pressed); }
+.loading { padding: 0; }
+.loading::before {
+  content: "";
+  width: 1em;
+  height: 1em;
+  border: 2px solid;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: turn 800ms linear infinite;
+}
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .loading::before { animation: none; } }
+.choices { margin: 0; min-width: 0; padding: 0; border: none; max-height: 35svh; overflow: auto; }
+.choices legend { padding: 0; font-weight: var(--nx-medium); margin-bottom: var(--nx-gap); }
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: var(--nx-inset);
+  padding: 0 var(--nx-inset);
+  min-height: var(--nx-control);
+  border-bottom: var(--nx-rule);
+  cursor: pointer;
+}
+.choices input { margin: 0; accent-color: var(--nx-action); }
+.choices label:hover { background: var(--nx-canvas); }
+.choices label:has(:checked) { background: var(--nx-selected); }
+.choices code { max-width: 48%; margin-left: auto; font-family: var(--nx-id); }
+.choices span, .choices code { min-width: 0; overflow-wrap: anywhere; }
+@container (width < 335px) {
+  .field { grid-template-columns: minmax(0, 1fr); }
+  /* Keep the first explanation above the stacked label, with a hover bridge. */
+  .field:not(.field + .field) .reason [role=tooltip] {
+    --label-space: calc(1.5em + var(--nx-gap));
+    bottom: calc(100% + var(--label-space));
+    max-width: 100cqi;
+  }
+  .field:not(.field + .field) .reason [role=tooltip]::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto auto;
+    width: var(--nx-control);
+    height: var(--label-space);
+  }
+}
+@media (forced-colors: active) {
+  .frame input:focus-visible, .button, .reason button span { outline: 1px solid ButtonText; }
+  .frame:has(input:focus-visible), .choices label:has(:checked) { outline: var(--nx-focus); }
+}
+.button[data-variant=danger] { background: var(--nx-error); color: var(--nx-surface); }
+.button[data-variant=danger]:enabled:hover { background: var(--nx-ink); }
+.button[data-variant=inverse] { color: var(--nx-surface); }
+.button[data-variant=inverse]:enabled:hover,
+.button[data-variant=inverse][aria-expanded=true] { background: var(--nx-secondary); }
+.button[data-variant=inverse]:focus-visible { outline-color: var(--nx-surface); }

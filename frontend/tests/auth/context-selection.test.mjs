@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { compileSource } from '../workflow/compile-source.mjs';
 import { test, beforeEach } from 'node:test';
-import { registerHooks, stripTypeScriptTypes } from 'node:module';
-import { readFileSync, existsSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 const root = new URL('../../', import.meta.url);
@@ -70,7 +71,7 @@ registerHooks({
     return next(specifier, context);
   },
   load(url, context, next) {
-    if (new URL(url).pathname.endsWith('.ts')) return { format: 'module', source: stripTypeScriptTypes(readFileSync(fileURLToPath(url), 'utf8'), { mode: 'transform' }), shortCircuit: true };
+    if (new URL(url).pathname.endsWith('.ts')) return { format: 'module', source: compileSource(url), shortCircuit: true };
     return next(url, context);
   },
 });

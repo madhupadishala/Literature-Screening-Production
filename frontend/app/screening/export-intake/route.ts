@@ -1,33 +1,27 @@
+import type { NextRequest } from "next/server";
+import { routeErrorResponse } from "@/lib/api/route-error";
+import { NEXUS_MODULES } from "@/lib/nexus/modules";
+import { PERMISSIONS } from "@/lib/rbac/permissions";
+import { requireWorkspaceModulePermission } from "@/lib/rbac/workspace-guard";
+import { evidencePackages, readPackageJson } from "@/lib/literature/workflow/package-inventory";
 import { NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
+import path from "node:path";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  let principal;
   try {
-    const projectRoot = path.resolve(process.cwd(), "..");
-    const evidenceRoot = path.join(projectRoot, "evidence_store", "demo-tenant");
-
+    principal = await requireWorkspaceModulePermission(
+      request, NEXUS_MODULES.LITERATURE, PERMISSIONS.INTAKE_INPUT_DOWNLOAD,
+    );
+  } catch (error) {
+    return routeErrorResponse(error);
+  }
+  try {
     const intakePackages: unknown[] = [];
-
-    if (fs.existsSync(evidenceRoot)) {
-      const folders = fs
-        .readdirSync(evidenceRoot, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory());
-
-      for (const folder of folders) {
-        const packageDir = path.join(evidenceRoot, folder.name);
-        const intakePath = path.join(packageDir, "intake_input.json");
-
-        if (!fs.existsSync(intakePath)) continue;
-
-        const intakePayload = JSON.parse(fs.readFileSync(intakePath, "utf8"));
-
-        for (const row of intakePayload.intake_inputs ?? []) {
-          intakePackages.push(row);
-        }
-      }
+    for (const { folder } of await evidencePackages(principal)) {
+      const payload = await readPackageJson(path.join(folder, "intake_input.json"));
+      if (Array.isArray(payload.intake_inputs)) intakePackages.push(...payload.intake_inputs);
     }
-
     return new NextResponse(JSON.stringify(intakePackages, null, 2), {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
@@ -37,7 +31,7 @@ export async function GET() {
   } catch {
     return NextResponse.json(
       { error: "Unable to export intake input package" },
-      { status: 500 }
+      { status: 503 }
     );
   }
 }

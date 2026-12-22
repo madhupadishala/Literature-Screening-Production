@@ -62,16 +62,6 @@ jobs:
           printf "exit=%s\n" "$rc" > benchmark-output/eslint.status
           exit "$rc"
 
-      - name: Product Design Guardian benchmark
-        continue-on-error: true
-        run: |
-          set +e
-          set -o pipefail
-          npm run design:verify 2>&1 | tee benchmark-output/product-design-guardian.txt
-          rc=${PIPESTATUS[0]}
-          printf "exit=%s\n" "$rc" > benchmark-output/product-design-guardian.status
-          exit "$rc"
-
       - name: Production build
         continue-on-error: true
         run: |
@@ -306,46 +296,6 @@ jobs:
           npm run cleanup:sprint10:verify 2>&1 | tee benchmark-output/cleanup-sprint10-pv-docs.txt
           rc=${PIPESTATUS[0]}
           printf "exit=%s\n" "$rc" > benchmark-output/cleanup-sprint10-pv-docs.status
-          exit "$rc"
-
-      - name: Sprint 11 Product Design System and Application Shell
-        continue-on-error: true
-        run: |
-          set +e
-          set -o pipefail
-          npm run cleanup:sprint11:verify 2>&1 | tee benchmark-output/cleanup-sprint11-product-design.txt
-          rc=${PIPESTATUS[0]}
-          printf "exit=%s\n" "$rc" > benchmark-output/cleanup-sprint11-product-design.status
-          exit "$rc"
-
-      - name: Sprint 12 Literature operational UX
-        continue-on-error: true
-        run: |
-          set +e
-          set -o pipefail
-          npm run cleanup:sprint12:verify 2>&1 | tee benchmark-output/cleanup-sprint12-literature-ux.txt
-          rc=${PIPESTATUS[0]}
-          printf "exit=%s\n" "$rc" > benchmark-output/cleanup-sprint12-literature-ux.status
-          exit "$rc"
-
-      - name: Sprint 13 Intake and Triage operational UX
-        continue-on-error: true
-        run: |
-          set +e
-          set -o pipefail
-          npm run cleanup:sprint13:verify 2>&1 | tee benchmark-output/cleanup-sprint13-intake-ux.txt
-          rc=${PIPESTATUS[0]}
-          printf "exit=%s\n" "$rc" > benchmark-output/cleanup-sprint13-intake-ux.status
-          exit "$rc"
-
-      - name: Sprint 14 Case Processing operational UX
-        continue-on-error: true
-        run: |
-          set +e
-          set -o pipefail
-          npm run cleanup:sprint14:verify 2>&1 | tee benchmark-output/cleanup-sprint14-case-processing-ux.txt
-          rc=${PIPESTATUS[0]}
-          printf "exit=%s\n" "$rc" > benchmark-output/cleanup-sprint14-case-processing-ux.status
           exit "$rc"
 
       - name: Gitleaks incremental PR secret scan

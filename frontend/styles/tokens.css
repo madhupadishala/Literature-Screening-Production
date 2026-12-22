@@ -1,0 +1,63 @@
+:root {
+  --nx-shell: #161616;
+  --nx-secondary: #393939;
+  --nx-canvas: #f4f4f4;
+  --nx-surface: #fff;
+  --nx-section: #e0e0e0;
+  --nx-divider: #c6c6c6;
+  --nx-outline: #8d8d8d;
+  --nx-selected: #d0e2ff;
+  --nx-action: #0f62fe;
+  --nx-hover: #0353e9;
+  --nx-pressed: #002d9c;
+  --nx-error: #da1e28;
+  --nx-ink: var(--nx-shell);
+  --nx-muted: #525252;
+  --nx-font: 'IBM Plex Sans', sans-serif;
+  --nx-id: 'IBM Plex Mono', monospace;
+  --nx-text-compact: .75rem;
+  --nx-text-standard: .875rem;
+  --nx-title-large: 1.5rem;
+  --nx-row-space: 14px;
+  --nx-control-compact: 24px;
+  --nx-control-standard: 32px;
+  --nx-touch: 44px;
+  --nx-action-min: 112px;
+  --nx-label-standard: 7.75rem;
+  --nx-title: 1.25rem;
+  --nx-medium: 500;
+  --nx-semibold: 600;
+  --nx-header: 40px;
+  --nx-navigation: 32px;
+  --nx-local-link: 28px;
+  --nx-page-title: 1.125rem;
+  --nx-status: 22px;
+  --nx-icon: 16px;
+  --nx-gap: 6px;
+  --nx-inset: 8px;
+  --nx-space: 16px;
+  --nx-field: 240px;
+  --nx-rule: 1px solid var(--nx-divider);
+  --nx-focus: 2px solid var(--nx-action);
+}
+/* Controls inherit the nearest size scope. Operational views default to compact. */
+:root, [data-nx-size="compact"] {
+  --nx-control: var(--nx-control-compact);
+  --nx-text: var(--nx-text-compact);
+  --nx-columns: minmax(min-content, 1fr) minmax(0, var(--nx-field));
+  --nx-button-min: auto;
+  --nx-action-gap: var(--nx-inset);
+}
+[data-nx-size="standard"] {
+  --nx-control: var(--nx-control-standard);
+  --nx-text: var(--nx-text-standard);
+  --nx-columns: minmax(min-content, var(--nx-label-standard)) minmax(0, 1fr);
+  --nx-button-min: var(--nx-action-min);
+  --nx-action-gap: var(--nx-space);
+}
+@media (pointer: coarse) {
+  :root, [data-nx-size] { --nx-control: var(--nx-touch); }
+}
+@media (forced-colors: active) {
+  :root { --nx-focus: 2px solid Highlight; }
+}

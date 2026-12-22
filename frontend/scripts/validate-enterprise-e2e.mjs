@@ -33,27 +33,8 @@ for (let migration = 1; migration <= 17; migration += 1) {
 }
 checks.push(pass("migration-registry", "Migrations 001-013 are registered as required."));
 
-const productionPages = await Promise.all(
-  [
-    "app/page.tsx",
-    "app/literature-search/page.tsx",
-    "app/hits/page.tsx",
-    "app/screening/page.tsx",
-    "app/workflow/page.tsx",
-    "app/reports/page.tsx",
-  ].map(async (file) => [file, await readFile(path.join(root, file), "utf8")]),
-);
-const placeholders = productionPages.filter(([, content]) =>
-  /workspace will be connected here|mock implementation|TODO_PLACEHOLDER/i.test(content),
-);
-if (placeholders.length)
-  throw new Error(`Placeholder UI remains in: ${placeholders.map(([file]) => file).join(", ")}`);
-checks.push(
-  pass(
-    "no-client-placeholders",
-    "Primary client-demo routes contain no placeholder implementation.",
-  ),
-);
+// The old UI was intentionally retired. Do not certify release readiness without a new UI.
+checks.push(skip("ui-validation", "UI retired; new UI must be implemented and validated before authoritative release."));
 
 run("typescript", process.execPath, [
   path.join(root, "node_modules/typescript/bin/tsc"),
@@ -61,12 +42,6 @@ run("typescript", process.execPath, [
 ]);
 run("eslint", process.execPath, [
   path.join(root, "node_modules/eslint/bin/eslint.js"),
-  "app/page.tsx",
-  "app/literature-search/page.tsx",
-  "app/hits/page.tsx",
-  "app/screening/page.tsx",
-  "app/workflow/page.tsx",
-  "app/reports/page.tsx",
   "app/api/literature/adhoc-search/route.ts",
   "app/api/literature/hits/route.ts",
   "app/api/literature/screening/route.ts",

@@ -25,11 +25,10 @@ export const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 export const WARNING_BEFORE_MS = 60 * 1000;
 
 // A session is only ever created here from a server response after a real
-// login (see app/login/page.tsx -> POST /api/auth/session). This module
+// login (see POST /api/auth/session). This module
 // used to silently fabricate a full Super User session on first load with
 // no login at all -- that fallback has been removed. getSession() now
-// returns null when nothing has been saved, and callers are responsible
-// for redirecting to /login.
+// returns null when nothing has been saved, so callers must handle unauthenticated access.
 export function getSession(): ClinixSession | null {
   if (typeof window === "undefined") return null;
 

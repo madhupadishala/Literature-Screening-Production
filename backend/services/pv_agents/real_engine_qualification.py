@@ -16,11 +16,11 @@ class EventProviderFixture:
     identity='synthetic-fixture-no-model-call'
     async def extract(self, block):
         from importlib import import_module
-        model=import_module('Agentic_AI.AG02_Adverse_Event_MedDRA.src.branches.feat__event-extraction-agent.backend.agents.event_runtime.models')
+        model=import_module('Agentic_AI.AG02_Adverse_Event_MedDRA.src.canonical.backend.agents.event_runtime.models')
         return model.Extraction(mentions=[],unresolved=[])
     async def verify(self, block, extracted):
         from importlib import import_module
-        model=import_module('Agentic_AI.AG02_Adverse_Event_MedDRA.src.branches.feat__event-extraction-agent.backend.agents.event_runtime.models')
+        model=import_module('Agentic_AI.AG02_Adverse_Event_MedDRA.src.canonical.backend.agents.event_runtime.models')
         return model.Verification(findings=[],missed_evidence=[])
 
 class NodeEngine:

@@ -172,7 +172,7 @@ export async function searchControlledKnowledge(
            )::double precision * 4
          ) AS keyword_score
        FROM controlled_knowledge_repositories r
-       JOIN knowledge_documents d ON d.controlled_repository_id = r.id
+       JOIN knowledge_documents d ON d.controlled_repository_id = r.id AND d.tenant_id = r.tenant_id
        JOIN knowledge_chunks c ON c.document_id = d.id AND c.tenant_id = d.tenant_id
        WHERE r.id = $1
          AND r.lifecycle_status = 'active'

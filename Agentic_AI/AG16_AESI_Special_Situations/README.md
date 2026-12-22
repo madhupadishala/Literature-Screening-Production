@@ -1,5 +1,3 @@
 # AG16 — AESI Special Situations
 
-Status: SOURCE NOT YET RECOVERED; folder reserved for consolidation.
-
-Recovered files preserve their original Git blobs and remain non-canonical until imports, dependencies, contracts, tests, and runtime wiring are verified. Never interpret presence of this folder as operational readiness.
+The [review-only engine](src/canonical/engine.py) is registered through the shared dispatcher. Local WSGI assessment routes do not expose this agent.

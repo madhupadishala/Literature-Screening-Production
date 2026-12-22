@@ -8,6 +8,7 @@
  * - Soak testing
  * - Chaos engineering scenarios
  * ============================================================================
+ */
 
 import http from 'k6/http';
 import { check, sleep } from 'k6';

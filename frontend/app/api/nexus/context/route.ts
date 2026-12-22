@@ -1,6 +1,7 @@
+import { isIP } from "node:net";
 import { type NextRequest, NextResponse } from "next/server";
 
-import { requireIdentitySession, resolveTenantForIdentity } from "@/lib/auth/identity-principal";
+import { IdentityAuthorizationError, requireIdentitySession, resolveTenantForIdentity } from "@/lib/auth/identity-principal";
 import { routeErrorResponse } from "@/lib/api/route-error";
 import { getPostgresPool } from "@/lib/database/postgres";
 import { isNexusEnvironment, type NexusEnvironment } from "@/lib/nexus/entitlement-types";
@@ -27,6 +28,43 @@ function normalizeEnvironment(value: string | null | undefined): NexusEnvironmen
   return normalized && isNexusEnvironment(normalized) ? normalized : null;
 }
 
+async function resolveSelectionTenant(
+  request: NextRequest,
+  session: Awaited<ReturnType<typeof requireIdentitySession>>,
+  tenantId: string,
+  environment: NexusEnvironment | null,
+  workspaceId?: string,
+  moduleKey?: string,
+) {
+  try {
+    return await resolveTenantForIdentity({ session, tenantId });
+  } catch (error) {
+    if (error instanceof IdentityAuthorizationError && error.statusCode === 403) {
+      // Unverified identifiers belong in details, never in authoritative scope columns.
+      await auditDenial(request, session.userId, null, null, environment, moduleKey ?? null, {
+        reason: "TENANT_MEMBERSHIP_DENIED", requestedTenantId: tenantId, requestedWorkspaceId: workspaceId,
+      });
+    }
+    throw error;
+  }
+}
+
+async function auditDenial(
+  request: NextRequest, userId: string, tenantId: string | null, workspaceId: string | null,
+  environment: NexusEnvironment | null, moduleKey: string | null, details: Record<string, unknown>,
+) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  await getPostgresPool().query(
+    `INSERT INTO audit_events (
+       tenant_id, workspace_id, environment, module_key, actor_id,
+       event_type, event_category, outcome, request_id, source_ip, details
+     ) VALUES ($1,$2,$3,$4,$5,'WORKSPACE_CONTEXT_DENIED','SECURITY_RBAC','denied',$6,$7,$8::jsonb)`,
+    [tenantId, workspaceId, environment, moduleKey, userId,
+      request.headers.get("x-request-id")?.trim() || null, ip && isIP(ip) ? ip : null,
+      JSON.stringify({ ...details, method: request.method })],
+  ).catch(() => console.error("Failed to record workspace context denial."));
+}
+
 export async function GET(request: NextRequest): Promise<Response> {
   try {
     const identity = await requireIdentitySession(request);
@@ -44,7 +82,7 @@ export async function GET(request: NextRequest): Promise<Response> {
       );
     }
 
-    const tenant = await resolveTenantForIdentity({ session: identity, tenantId });
+    const tenant = await resolveSelectionTenant(request, identity, tenantId, environment);
     const environments = await Promise.all(NEXUS_ENVIRONMENTS.map(async candidate => {
       const available = await listAccessibleWorkspaces({
         tenantId: tenant.tenantId, userId: identity.userId, environment: candidate,
@@ -124,7 +162,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       );
     }
 
-    const tenant = await resolveTenantForIdentity({ session: identity, tenantId });
+    const tenant = await resolveSelectionTenant(request, identity, tenantId, environment, workspaceId, moduleKey);
     const access = await evaluateWorkspaceModuleAccess({
       tenantId: tenant.tenantId,
       userId: identity.userId,
@@ -134,24 +172,9 @@ export async function POST(request: NextRequest): Promise<Response> {
     });
 
     if (!access.allowed) {
-      await getPostgresPool()
-        .query(
-          `INSERT INTO audit_events (
-             tenant_id, workspace_id, environment, module_key, actor_id,
-             event_type, event_category, outcome, request_id, source_ip, details
-           ) VALUES ($1,$2,$3,$4,$5,'WORKSPACE_CONTEXT_DENIED','SECURITY_RBAC','denied',$6,$7,$8::jsonb)`,
-          [
-            tenant.tenantId,
-            access.reason === "WORKSPACE_NOT_FOUND" ? null : workspaceId,
-            environment,
-            moduleKey,
-            identity.userId,
-            request.headers.get("x-request-id")?.trim() || null,
-            request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null,
-            JSON.stringify({ reason: access.reason, requestedWorkspaceId: workspaceId }),
-          ],
-        )
-        .catch(() => undefined);
+      await auditDenial(request, identity.userId, tenant.tenantId,
+        access.reason === "WORKSPACE_NOT_FOUND" ? null : workspaceId,
+        environment, moduleKey, { reason: access.reason, requestedWorkspaceId: workspaceId });
 
       return Response.json(
         { success: false, error: `Workspace/module access denied: ${access.reason}` },

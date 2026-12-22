@@ -1,5 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
-import fs from "fs";
+import type { NextRequest } from "next/server";
+import { routeErrorResponse } from "@/lib/api/route-error";
+import { NEXUS_MODULES } from "@/lib/nexus/modules";
+import { PERMISSIONS } from "@/lib/rbac/permissions";
+import { requireWorkspaceModulePermission } from "@/lib/rbac/workspace-guard";
+import { evidenceFolder } from "@/lib/literature/workflow/package-inventory";
+import { NextResponse } from "next/server";
+import { readFile } from "node:fs/promises";
+import { constants } from "node:fs";
 import path from "path";
 
 /**
@@ -23,6 +30,14 @@ export async function GET(
   request: NextRequest,
   props: { params: Promise<{ packageId: string }> }
 ): Promise<Response> {
+  let principal;
+  try {
+    principal = await requireWorkspaceModulePermission(
+      request, NEXUS_MODULES.LITERATURE, PERMISSIONS.SEARCH_EXPORT,
+    );
+  } catch (error) {
+    return routeErrorResponse(error);
+  }
   try {
     // 1. Await the asynchronous path parameters promise required by Next.js
     const { packageId } = await props.params;
@@ -39,52 +54,22 @@ export async function GET(
     }
 
     const fileMeta = ALLOWED_FILE_TYPES[fileType.toLowerCase()];
-    if (!fileMeta) {
+    if (!Object.hasOwn(ALLOWED_FILE_TYPES, fileType.toLowerCase())) {
       return NextResponse.json(
         { error: `Forbidden: Unsupported or restricted file target type '${fileType}'.` },
         { status: 400 }
       );
     }
 
-    // 4. Extract tenant context securely from the incoming package identifier
-    // Expected incoming packageId signature format: "demo-tenant_PMID_12345678"
-    const splitIndex = packageId.indexOf("_PMID_");
-    let tenantId = "demo-tenant";
-    let pmidValue = packageId;
+    const folder = await evidenceFolder(principal, packageId);
+    if (!folder) return NextResponse.json({ success: false, error: "Package not found." }, { status: 404 });
+    // Keep the trace rooted in evidence storage. The folder has already
+    // matched the signed scope and an enumerated package directory.
+    const targetFilePath = path.join(
+      process.cwd(), "..", "evidence_store", principal.tenantKey, path.basename(folder), fileMeta.fileName,
+    );
+    const fileBuffer = await readFile(targetFilePath, { flag: constants.O_RDONLY | constants.O_NOFOLLOW });
 
-    if (splitIndex !== -1) {
-      tenantId = packageId.substring(0, splitIndex);
-      pmidValue = packageId.substring(splitIndex + 1); // Isolates "PMID_12345678"
-    } else {
-      // Fallback matching logic pattern if structural prefix tags are missing
-      pmidValue = packageId.startsWith("PMID_") ? packageId : `PMID_${packageId}`;
-    }
-
-    // 5. Resolve and isolate file target directory maps safely
-    const projectRoot = process.cwd();
-    const evidenceStoreRoot = path.resolve(projectRoot, "..", "evidence_store");
-    const targetFilePath = path.join(evidenceStoreRoot, tenantId, pmidValue, fileMeta.fileName);
-
-    // 6. Hardened Security Layer: Prevent Directory Traversal Injections
-    if (!targetFilePath.startsWith(evidenceStoreRoot)) {
-      return NextResponse.json(
-        { error: "Security Violation: Illegal path traversal detected." },
-        { status: 403 }
-      );
-    }
-
-    // 7. Verify target file visibility on local storage systems
-    if (!fs.existsSync(targetFilePath)) {
-      return NextResponse.json(
-        { error: `File Not Found: The requested component '${fileMeta.fileName}' does not exist for this package.` },
-        { status: 404 }
-      );
-    }
-
-    // 8. Initialize secure binary read stream blocks
-    const fileBuffer = fs.readFileSync(targetFilePath);
-
-    // 9. Dispatch finalized stream payload alongside standards-compliant browser response mapping headers
     return new Response(fileBuffer, {
       status: 200,
       headers: {
@@ -95,11 +80,9 @@ export async function GET(
     });
 
   } catch (error: unknown) {
-    // Gracefully catch internal failures without exposing low-level system path specifications to client logs
-    console.error("[Nexus Download API Exception]:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error: Failed to safely process file transport stream." },
-      { status: 500 }
-    );
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return NextResponse.json({ error: "Package file not found." }, { status: 404 });
+    }
+    return NextResponse.json({ error: "Package file unavailable." }, { status: 503 });
   }
 }

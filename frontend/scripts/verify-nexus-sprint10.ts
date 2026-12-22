@@ -209,21 +209,7 @@ for (const route of [
   assert.equal(source.includes("PERMISSIONS.CASE_EXPORT") || source.includes("PERMISSIONS.CASE_VIEW"), true);
 }
 
-const navigation = readFileSync(
-  path.join(process.cwd(), "components/Navigation.tsx"),
-  "utf8",
-);
-assert.equal(navigation.includes('moduleKey: "CASE_PROCESSING"'), true);
 
-const workspace = readFileSync(
-  path.join(process.cwd(), "app/cases/[caseId]/case-workspace-client.tsx"),
-  "utf8",
-);
-assert.equal(workspace.includes('"Evidence & Export"'), true);
-assert.equal(workspace.includes("Generate Case Evidence Package"), true);
-assert.equal(workspace.includes("Generate E2B(R3) Mapping JSON"), true);
-assert.equal(workspace.includes("regulatory XML transmission"), true);
-assert.equal(workspace.includes("gateway acknowledgement workflow"), true);
 
 const migrationRegistry = readFileSync(
   path.join(process.cwd(), "lib/database/migration-registry.ts"),

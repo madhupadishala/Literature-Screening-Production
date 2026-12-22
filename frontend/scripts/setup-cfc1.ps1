@@ -9,7 +9,7 @@ $EnvFile = Join-Path $FrontendRoot ".env.local"
 
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host "CLINIXAI CFC-1 CLIENT-FACING CONSISTENCY" -ForegroundColor Cyan
+Write-Host "CLINIXAI CFC-1 BACKEND CHECKS" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
 if (-not (Test-Path -LiteralPath (Join-Path $FrontendRoot "package.json"))) {
@@ -61,11 +61,5 @@ finally {
 
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Green
-Write-Host "CFC-1 CLIENT-FACING CONSISTENCY PASSED" -ForegroundColor Green
+Write-Host "CFC-1 BACKEND CHECKS PASSED" -ForegroundColor Green
 Write-Host "============================================================" -ForegroundColor Green
-Write-Host "Canonical shell: installed"
-Write-Host "RBAC navigation: installed"
-Write-Host "Tenant/user/environment context: installed"
-Write-Host "Client-facing reports: installed"
-Write-Host "Visible demo and Intake wording: removed"
-Write-Host ""

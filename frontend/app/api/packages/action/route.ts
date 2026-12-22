@@ -1,12 +1,13 @@
+import { demoAccess } from "@/lib/api/demo-access";
 import { NextRequest, NextResponse } from "next/server";
 import { performPackageAction } from "@/lib/package-workflow-store";
-import { requirePermission } from "@/lib/rbac/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { routeErrorResponse } from "@/lib/api/route-error";
 
 export async function POST(request: NextRequest) {
+  const principal = await demoAccess(request, PERMISSIONS.PACKAGE_ACTION_EXECUTE);
+  if (principal instanceof Response) return principal;
   try {
-    const principal = await requirePermission(request, PERMISSIONS.PACKAGE_ACTION_EXECUTE);
     const body = await request.json();
 
     const result = performPackageAction({
@@ -22,10 +23,10 @@ export async function POST(request: NextRequest) {
       performedBy: principal.displayName || principal.email,
       role: principal.roleKey,
       tenantId: principal.tenantKey,
-      environment: body.environment || "PROD",
+      environment: principal.environment,
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json({ ...result, demo: true });
   } catch (error) {
     return routeErrorResponse(error);
   }

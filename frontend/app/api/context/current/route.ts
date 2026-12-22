@@ -18,6 +18,10 @@ export async function GET(request: NextRequest): Promise<Response> {
     if (!workspace || !principal.moduleKey) throw new AuthorizationError("Selected workspace access is no longer active.", 403);
     const enabledModules = workspace.modules.map(item => item.moduleKey);
 
+    if (!enabledModules.includes(principal.moduleKey)) {
+      throw new AuthorizationError("Selected module access is no longer active.", 403);
+    }
+
     return Response.json({
       success: true,
       data: {

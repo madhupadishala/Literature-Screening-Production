@@ -1,4 +1,4 @@
-"""Active Qdrant canary probe. Uses a dedicated pre-provisioned index, never clinical vectors."""
+"""Read-only pgvector sample or dedicated Qdrant canary, selected by configuration."""
 import json
 import math
 import os
@@ -8,11 +8,44 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 
+def _postgres_sample(env):
+    import psycopg
+    with psycopg.connect(env["DATABASE_URL"], connect_timeout=3) as db:
+        db.execute("SET TRANSACTION READ ONLY")
+        db.execute("SET LOCAL statement_timeout = '2500ms'")
+        row = db.execute("""
+            SELECT vector_dims(c.embedding), c.embedding <=> c.embedding
+            FROM tenants t JOIN controlled_knowledge_repositories r ON r.tenant_id=t.id
+            JOIN knowledge_documents d ON d.controlled_repository_id=r.id AND d.tenant_id=t.id
+            JOIN knowledge_chunks c ON c.document_id=d.id AND c.tenant_id=t.id
+            WHERE t.tenant_key=%s AND t.status='active'
+              AND r.repository_key='clinixai-literature-knowledge' AND r.lifecycle_status='active'
+              AND r.embedding_model=%s AND c.embedding_model=r.embedding_model
+              AND c.embedding_dimensions=r.embedding_dimensions
+              AND vector_dims(c.embedding)=r.embedding_dimensions
+              AND d.governance_status='effective' AND d.production_eligible IS TRUE
+              AND d.document_key NOT LIKE 'CDS-%%'
+              AND c.metadata->>'status'='Approved'
+              AND c.metadata->>'effectiveForProduction'='true'
+            LIMIT 1
+        """, (env["KNOWLEDGE_TENANT_KEY"], env["KNOWLEDGE_EMBEDDING_MODEL"])).fetchone()
+        if not row or row[1] is None or not math.isclose(row[1], 0, abs_tol=1e-5):
+            raise RuntimeError("No usable approved vector")
+        return row[0]
+
+
 def probe_vector(*, environ=None, transport=None):
     env = os.environ if environ is None else environ
     started = time.monotonic()
     result = {"vector_ready": False, "index_status": "unavailable", "probe_scope": "isolated_canary", "clinical_index_verified": False}
     try:
+        if all(env.get(k) for k in ("DATABASE_URL", "KNOWLEDGE_TENANT_KEY", "KNOWLEDGE_EMBEDDING_MODEL")):
+            result.update(probe_scope="approved_pgvector_sample")
+            dimensions = _postgres_sample(env)
+            result.update(vector_ready=True, index_status="queryable", dimensions=dimensions,
+                          checks=["approved_sample", "cosine_distance"],
+                          latency_ms=round((time.monotonic() - started) * 1000, 2))
+            return result
         endpoint = env.get("QDRANT_URL", "").rstrip("/")
         parsed = urlsplit(endpoint)
         if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:

@@ -1,39 +1,27 @@
+import type { NextRequest } from "next/server";
+import { routeErrorResponse } from "@/lib/api/route-error";
+import { NEXUS_MODULES } from "@/lib/nexus/modules";
+import { PERMISSIONS } from "@/lib/rbac/permissions";
+import { requireWorkspaceModulePermission } from "@/lib/rbac/workspace-guard";
+import { screeningRows } from "@/lib/literature/workflow/package-inventory";
 import { NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
 
 function csvEscape(value: unknown) {
   const text = Array.isArray(value) ? value.join("; ") : String(value ?? "");
   return `"${text.replaceAll('"', '""')}"`;
 }
 
-export async function GET() {
-  const projectRoot = path.resolve(process.cwd(), "..");
-  const evidenceRoot = path.join(projectRoot, "evidence_store", "demo-tenant");
-
-  const rows: Array<Record<string, unknown>> = [];
-
-  if (fs.existsSync(evidenceRoot)) {
-    const folders = fs
-      .readdirSync(evidenceRoot, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory());
-
-    for (const folder of folders) {
-      const packageDir = path.join(evidenceRoot, folder.name);
-      const screeningPath = path.join(packageDir, "screening_output.json");
-      const hitsPath = path.join(packageDir, "hits_output.json");
-
-      if (!fs.existsSync(screeningPath)) continue;
-
-      const screeningPayload = JSON.parse(fs.readFileSync(screeningPath, "utf8"));
-      const hitsPayload = fs.existsSync(hitsPath)
-        ? JSON.parse(fs.readFileSync(hitsPath, "utf8"))
-        : { hits: [] };
-
-      const hit = hitsPayload.hits?.[0] ?? {};
-
-      for (const row of screeningPayload.screening ?? []) {
-        rows.push({
+export async function GET(request: NextRequest) {
+  let principal;
+  try {
+    principal = await requireWorkspaceModulePermission(
+      request, NEXUS_MODULES.LITERATURE, PERMISSIONS.SEARCH_EXPORT,
+    );
+  } catch (error) {
+    return routeErrorResponse(error);
+  }
+  try {
+    const rows = (await screeningRows(principal)).map(({ hit, row }) => ({
           pmid: row.pmid,
           title: hit.title,
           product: hit.product_name || row.company_suspect_drugs?.[0],
@@ -55,11 +43,14 @@ export async function GET() {
           screening_decision: row.screening_decision,
           flags: row.flags,
           generated_at: row.generated_at,
-        });
-      }
-    }
+    }));
+    return csvResponse(rows);
+  } catch {
+    return NextResponse.json({ error: "Screening export unavailable." }, { status: 503 });
   }
+}
 
+function csvResponse(rows: Array<Record<string, unknown>>) {
   const headers = [
     "PMID",
     "Title",

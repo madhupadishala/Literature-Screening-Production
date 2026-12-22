@@ -142,38 +142,7 @@ for (const [route, permission] of [
   assert.equal(/\brequireModulePermission\s*\(/u.test(source), false);
 }
 
-const workspace = readFileSync(
-  path.join(process.cwd(), "app/cases/[caseId]/case-workspace-client.tsx"),
-  "utf8",
-);
-for (const tab of [
-  "General",
-  "Patient",
-  "Products",
-  "Events",
-  "Safety Assessment",
-  "Narrative",
-  "Action Items",
-  "Additional Information",
-  "Evidence & Export",
-  "Audit & Versions",
-]) {
-  assert.equal(workspace.includes(`"${tab}"`), true, `Missing case tab ${tab}`);
-}
-assert.equal(workspace.includes("Save new case draft revision"), true);
-assert.equal(workspace.includes("Record human assessment"), true);
-assert.equal(workspace.includes("Save human PROCESSOR version"), true);
 
-const navigation = readFileSync(
-  path.join(process.cwd(), "components/Navigation.tsx"),
-  "utf8",
-);
-assert.equal(
-  navigation.includes(
-    '{ label: "Case Processing", path: "/cases", moduleKey: "CASE_PROCESSING" }',
-  ),
-  true,
-);
 
 const disposition = readFileSync(
   path.join(process.cwd(), "lib/safety/disposition/disposition-service.ts"),

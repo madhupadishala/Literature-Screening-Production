@@ -197,7 +197,6 @@ export class SearchStore {
       country: "India",
       workflowStage: "hits",
       createdAt: now,
-      href: "/hits",
     });
 
     this.upsert({
@@ -215,7 +214,6 @@ export class SearchStore {
       country: "India",
       workflowStage: "screening",
       createdAt: now,
-      href: "/screening",
     });
 
     this.upsert({
@@ -231,7 +229,6 @@ export class SearchStore {
       tags: ["evidence", "audit", "package"],
       workflowStage: "evidence",
       createdAt: now,
-      href: "/evidence",
     });
   }
 }

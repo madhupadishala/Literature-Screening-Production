@@ -1,0 +1,307 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Product Hits · Worklist V4</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:13px Arial,sans-serif;color:#161616;background:#f4f4f4}header,nav,.row,footer,h3{display:flex;align-items:center;gap:14px;padding:0 16px;background:white;flex-wrap:wrap}header{background:#161616;color:white;min-height:40px}header strong{font-size:18px;border-right:1px solid #777;padding-right:16px}i{margin-left:auto;font-style:normal}em{font-style:normal;background:#d0e2ff;color:#002d9c;padding:3px 7px;font-size:12px}nav{border-bottom:1px solid #bbb;gap:22px}nav b{color:#0043ce;border-bottom:3px solid #0f62fe;padding:10px 0 7px}.row{padding:9px 16px}h1{font-size:20px;margin:0}button,select,input{background:white;border:1px solid #8d8d8d;padding:6px 10px;color:#161616;font:inherit;max-width:100%}button,select{cursor:pointer}button:hover{background:#edf5ff}button:focus-visible{outline:2px solid #0f62fe;outline-offset:-2px}.blue{background:#0f62fe;color:white;border-color:#0f62fe}.blue:hover{background:#0043ce}.run{background:#edf5ff;border-block:1px solid #bad6ff;color:#163d72;font-size:12px}.run b{color:#11633b}main{display:grid;grid-template-columns:minmax(300px,30fr) minmax(330px,44fr) minmax(292px,26fr);gap:8px;padding:9px;min-height:calc(100vh - 220px)}section{background:white;border:1px solid #c6c6c6;min-width:0}h3{font-size:13px;background:#e8e8e8;margin:0;padding:10px 12px;border-bottom:1px solid #ccc}.hit{display:block;width:100%;text-align:left;padding:11px 12px;border:0;border-bottom:1px solid #ddd;line-height:1.45}.hit b{display:block;margin:5px 0;font-size:14px}.hit small{float:right;font-size:12px;color:#525252}.active{background:#edf5ff;box-shadow:inset 4px 0 #0f62fe}.pad{padding:16px}.tag{font-size:11px;display:inline-block;padding:3px 7px;background:#d0e2ff;color:#0043ce}.warn{background:#fcf4d6;color:#684e00}.done{background:#defbe6;color:#0e6027}.meta,footer{color:#525252;font-size:12px}h2{font-size:21px;line-height:1.3;margin:14px 0}p{line-height:1.6;margin:8px 0 16px}article p{font:15px/1.7 Georgia,serif}mark{background:#ffe89c;padding:2px}hr{border:0;border-top:1px solid #ddd;margin:18px 0}blockquote{margin:12px 0;background:#edf5ff;border-left:3px solid #0f62fe;padding:12px;line-height:1.5}details{margin-top:15px;line-height:1.65}summary{color:#0043ce;cursor:pointer}#decision button,#decision select{width:100%;margin-top:9px}#decision label{display:block;margin-top:12px}footer{padding:8px 14px;background:#e0e0e0}#notice{color:#125839}.row input{width:215px}.row{gap:10px}#decision p{margin-bottom:8px} @media(max-width:990px){main{grid-template-columns:1fr}#list{max-height:240px;overflow:auto}header,nav{padding:10px;gap:10px}i{margin-left:0}.row{padding:8px}button{min-height:38px}}
+</style>
+<header><strong>ClinixAI</strong> Nexus PV <span>Literature Screening</span><i>Example Pharmaceuticals</i><em>UAT · DESIGN PREVIEW</em></header>
+<nav>Dashboard <b>Product Hits</b> Screening <span>Medical Review</span> Workspace Administration</nav>
+<div class=row><h1>Product Hits</h1><span class=meta>Literature Screening</span><i id=notice role=status></i><button id=reset>Reset preview</button></div>
+<style>
+#manual{margin:0 9px 10px;background:white;border:1px solid #bbb;border-top:3px solid #0f62fe}
+#manual summary{cursor:pointer;font-weight:bold;color:#161616}
+#manual>summary{padding:9px 12px;background:#edf5ff;font-size:14px}
+#manual form{padding:10px 12px}
+#manual label{display:flex;gap:5px;flex-direction:column;font-weight:600;font-size:12px}
+#manual input,#manual select{min-width:0;width:100%;height:31px;font-weight:400;font-size:13px}
+.fields{display:grid;grid-template-columns:1fr 1fr 2fr 1fr 1fr 1fr;gap:9px;align-items:end}
+.wide{grid-column:span 2}.journalgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin:10px 0}
+#manual .journalgrid label{display:flex;flex-direction:row;align-items:center;font-weight:400}
+#manual input[type=checkbox]{width:16px;height:16px;accent-color:#0f62fe}
+#manual details{margin-top:8px}#manual details summary{color:#0043ce}
+#manual [hidden]{display:none!important}
+#manual .row{padding:7px 0 0}
+#manual output{display:block;background:#f4f4f4;padding:6px;font:12px/1.5 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+#results{max-height:320px;overflow:auto}#results div{padding:9px 12px;border-top:1px solid #ddd;line-height:1.55}
+#results a,#manual a{color:#0043ce}#results small{display:block;font-size:12px;color:#525252}
+#results .problem{color:#a2191f;background:#fff1f1}
+@media(max-width:1050px){.fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}}
+</style>
+<style>
+[hidden]{display:none!important}body{font:12px Arial,sans-serif}button,input,select{font-size:12px;padding:5px 8px}button:disabled{opacity:.55;cursor:default}button:focus-visible,summary:focus-visible,tr:focus-visible{outline:2px solid #0f62fe;outline-offset:-2px}
+#manual,.parent{margin:0 9px 7px;border:1px solid #bbb;background:white}
+#manual>summary,.parent>summary{padding:6px 10px;background:#e5efff;border-left:3px solid #0f62fe;color:#102e59;font-size:13px;line-height:18px;font-weight:bold}
+#manual form{padding:4px 8px}#manual details,.parent details{margin:3px 0;border:1px solid #dedede}
+#manual details summary,.parent details summary{color:#202020;background:#f4f4f4;padding:3px 9px;line-height:18px;font-weight:bold}
+#manual .fields{padding:7px 9px}#manual .fields input,#manual .fields select{height:27px;font-size:12px}
+#manual .fields label{gap:3px}#manual #journals>*:not(summary){margin:7px}#manual .row,.parent .row{padding:6px 8px;gap:6px}
+#manual #manualResults{margin:0 8px 6px}#manual #manualResults input{width:14px;height:14px;accent-color:#0f62fe}
+#results{max-height:90px;overflow:auto}#results div{padding:5px 9px;overflow-wrap:anywhere}#results small{display:block}
+#dup{padding-bottom:0}#dup details{margin:5px 8px}
+#dup input{width:320px}#dupparams{display:flex;gap:6px;flex-wrap:wrap;padding:8px}
+#dupparams input{flex:1;min-width:180px}#dupparams select{max-width:100%}
+table{border-collapse:separate;border-spacing:0;white-space:nowrap;width:100%;font-size:12px}td,th{max-width:174px;text-overflow:ellipsis;overflow:hidden;padding:0 8px;height:30px;text-align:left;border-bottom:1px solid #ddd}th{position:sticky;top:0;background:#e0e0e0;z-index:2}
+tbody tr{background:white;cursor:pointer}tbody tr:nth-child(even){background:#f8f8f8}tbody tr:hover{background:#edf5ff}tbody tr.active{background:#d0e2ff}td:first-child,th:first-child{position:sticky;left:0;z-index:1}td:first-child{background:inherit}th:first-child{z-index:3}
+td.title{min-width:270px;max-width:clamp(300px,28vw,480px);font-weight:500}td button{border:0;background:transparent;color:#0043ce;padding:4px;font-weight:bold}
+.pane{max-height:250px;overflow:auto;scrollbar-color:#888 #eee;scrollbar-gutter:stable}#hits{max-height:none;height:max(340px,calc(100dvh - 375px));overflow:scroll}
+.pane::-webkit-scrollbar{width:12px;height:12px}.pane::-webkit-scrollbar-thumb{background:#888;border:2px solid #eee}.pane::-webkit-scrollbar-track{background:#eee}
+.tag{padding:2px 6px;font-weight:500;margin-right:4px}.purple{color:#5823ac;background:#eee5ff}.dim{color:#484848;background:#e8e8e8}.warn{background:#fff1bf}.note{padding:10px;color:#525252}
+#notice{font-weight:600}#pop{position:fixed;z-index:15;box-shadow:0 4px 12px #0002;border:1px solid #aaa;background:white;padding:4px;width:215px;max-height:88vh;overflow:auto}
+#pop button{display:block;text-align:left;width:100%;border:0;padding:8px}
+#card{position:fixed;right:0;top:0;bottom:0;width:min(478px,96vw);max-width:98vw;background:white;z-index:10;box-shadow:-5px 0 24px #152e5b30;overflow:auto;animation:slide .15s ease-out;border-left:5px solid #d0e2ff}
+@keyframes slide{from{transform:translateX(30px);opacity:.6}}
+#card h3{position:sticky;top:0;background:#161616;color:white;padding:8px 12px}
+#grip{position:fixed;top:44%;cursor:ew-resize;touch-action:none;color:white;background:#0043ce;padding:12px 3px}
+#evidence{padding:14px 21px;line-height:1.55;overflow-wrap:anywhere}#evidence h2{font-size:19px}#evidence p{font-size:14px}
+dl{display:grid;grid-template-columns:130px 1fr;gap:6px}dt{color:#555}dd{margin:0}
+dialog{border:1px solid #aaa;width:355px;max-width:96vw}dialog::backdrop{background:#0004}dialog select{width:100%;margin:10px 0}#alert{position:sticky;top:0;z-index:6;background:#defbe6;color:#125839;padding:8px 14px}
+@media(max-width:700px){td.title{min-width:205px;max-width:205px}#hits td:first-child{position:static}#hits th:first-child{left:auto}#manual .fields{grid-template-columns:repeat(2,minmax(0,1fr))}#grip{display:none}#manual .fields .wide{grid-column:1/-1}#tools i{margin-left:0}}
+</style>
+<style>
+[hidden]{display:none!important} #split{display:flex;min-width:0;--panel:35%;overflow:hidden}#gridSide{flex:1;min-width:0}#card{position:relative;inset:auto;flex:0 0 var(--panel);width:auto;max-width:none;height:max(340px,calc(100dvh - 375px));box-shadow:none;border-left:1px solid #aaa;animation:slide .18s ease-out;overflow:auto}#grip{position:relative;top:auto;flex:0 0 8px;display:flex;align-items:center;padding:0;cursor:ew-resize}#hits{width:100%;overflow:scroll;scrollbar-gutter:stable}#hits table{width: max-content;table-layout:fixed}#hits td,#hits th{width:125px;min-width:125px;max-width:125px}#hits td:nth-child(1),#hits th:nth-child(1){width:280px;min-width:280px;max-width:280px;left:0}#hits td:nth-child(2),#hits th:nth-child(2){left:280px;width:140px;min-width:140px;max-width:140px}#hits td:nth-child(3),#hits th:nth-child(3){left:420px;width:130px;min-width:130px;max-width:130px}#hits td:nth-child(4),#hits th:nth-child(4){left:550px;width:120px;min-width:120px;max-width:120px}#hits td:nth-child(-n+4),#hits th:nth-child(-n+4),#hits td:last-child,#hits th:last-child{position:sticky;z-index:3}#hits td:nth-child(-n+4),#hits td:last-child{background:inherit}#hits th:nth-child(-n+4),#hits th:last-child{z-index:5}#hits td:last-child,#hits th:last-child{right:0;width:42px;min-width:42px;max-width:42px;border-left:1px solid #aaa}#split.opened #hits td:nth-child(3),#split.opened #hits td:nth-child(4){position:static}#split.opened #hits th:nth-child(3),#split.opened #hits th:nth-child(4){left:auto;z-index:2}#split.opened #hits td:nth-child(1),#split.opened #hits th:nth-child(1){width:190px;min-width:190px;max-width:190px}#split.opened #hits td:nth-child(2),#split.opened #hits th:nth-child(2){left:190px;width:100px;min-width:100px;max-width:100px}#scrollbar{display:flex;align-items:center;background:#e0e0e0;gap:5px;padding:3px 6px}#scrollbar input{flex:1;min-width:0;padding:0;accent-color:#525252}#scrollbar button{padding:0 10px;font-size:18px}#hits tbody tr{cursor:default}#hits td button{cursor:pointer}#worklist{min-width:0}body{overflow-x:hidden} @media(max-width:850px){#hits td:nth-child(3),#hits td:nth-child(4){position:static}#hits th:nth-child(3),#hits th:nth-child(4){left:auto;z-index:2}}
+</style><div id=alert role=status hidden></div><details id=manual open><summary>1　Manual Literature Search</summary>
+<form id=searchForm>
+<details open id=criteria><summary>1.1　Literature search criteria</summary><div class=fields>
+<label>Source<select id=provider><option>PubMed</option><option>Europe PMC</option><option>Both indexes</option><option>Local journal · RIS</option></select></label>
+<label>Search by<select id=mode><option>Product / ingredient</option><option>Keywords</option><option>Boolean string</option><option>PMID</option><option>DOI</option></select></label>
+<label class=wide><span id=termLabel>Brand or generic name</span><input id=term placeholder="e.g. metformin" required></label>
+<label class=wide id=extra>Additional keywords (AND)<input id=keywords placeholder="e.g. lactic acidosis"></label>
+<label class=wide>Date field<select id=basis><option>Publication date</option><option>PubMed create date</option></select></label>
+<label>From<input id=start type=date></label><label>To<input id=end type=date></label>
+<label>Range<select id=range><option>All dates</option><option value=7>Last 7 days</option><option value=30>Last 30 days</option><option value=90>Last 90 days</option><option>Custom</option></select></label>
+<label id=languageBox>Language<select id=language><option>All languages</option><option value=eng>English</option><option value=hin>Hindi</option><option value=fre>French</option><option value=ger>German</option><option value=spa>Spanish</option></select></label>
+<label class=wide hidden id=local>RIS citation file · local only<input id=ris type=file accept=".ris,.txt"></label>
+</div>
+</details><details id=journals><summary id=jtitle>Journals · All indexed titles</summary>
+<div class=row><button type=button id=ind>Choose 12 India-focused titles</button><button type=button id=allJ>Clear journal filters</button><span class=meta>Selected titles are combined with OR. Index coverage varies.</span></div>
+<div class=journalgrid id=choices></div>
+<label>Other journal · exact title or ISSN for PubMed, title for Europe PMC<input id=custom placeholder="Enter one additional journal"></label></details>
+<details><summary>1.3　Review search string</summary><output id=query></output></details>
+<div class=row><span class=meta id=hint></span><i></i><button type=button id=example>Load sample results</button><button type=button id=clearManual>Clear</button><button class=blue id=runSearch>Search articles →</button></div>
+</form><details id=manualResults><summary>1.4　Manual search results <span id=mc></span></summary>
+<div id=results role=status></div>
+<div class=row><b id=sel></b><button id=send class=blue>Send to Hits Worklist</button><button id=selfBtn>Self-assign</button><button id=toUser>Assign to user…</button><button id=check>Check duplicate</button><i>Assignment also sends to processing</i></div>
+<div class=pane id=mt></div></details></details>
+<details id=dup class=parent><summary>2　Duplicate Search</summary>
+<details open><summary>2.1　Duplicate search criteria</summary>
+<form id=dupparams><select id=field aria-label="Duplicate field"><option value=any>All fields</option><option value=name>Title</option><option value=doi>DOI</option><option value=pmid>PMID</option><option value=sid>Source record ID</option><option value=authors>Authors</option><option value=first>Primary author</option><option value=journal>Journal</option><option value=drug>Product</option><option value=year>Year</option></select>
+<input id=needle placeholder="Try metformin, DEMO-038 or an article title" aria-label="Search current and archived records" required>
+<select id=scope aria-label="Record scope"><option>Current + archived</option><option>Today</option><option>Current</option><option>Archived</option></select><button class=blue>Find candidates</button></form></details>
+<details open><summary>2.2　Duplicate search results <span id=dc></span></summary><div id=dt class=pane><div class=note>Search this workspace’s sample records, including archived articles. Candidates require comparison.</div></div></details></details>
+<details open class=parent id=worklist><summary>3　Hits Worklist <span id=hc></span></summary>
+<div id=tools class=row><input id=q type=search placeholder="Find article, DOI, product…" aria-label="Find hits">
+<select id=fl aria-label="Hits workflow filter"><option>All stages</option><option>Pending Hits QC</option><option>Exception</option><option>AI initial screening</option><option>Processing</option></select>
+<select id=origin aria-label="Retrieval route"><option>All origins</option><option>Manual</option><option>Scheduled</option></select>
+<select id=owned aria-label="Owner filter"><option>All owners</option><option>Me</option><option>Unassigned</option><option>Reviewer A</option><option>Reviewer B</option></select>
+<i></i></div>
+<div id=split><div id=gridSide><div class=pane id=hits></div><div id=scrollbar><button id=leftScroll aria-label="Scroll left">‹</button><input id=hscroll type=range min=0 value=0 aria-label="Horizontal worklist scroll"><button id=rightScroll aria-label="Scroll right">›</button></div></div><div id=grip hidden title="Drag to resize">⋮</div><aside id=card hidden><h3>Source evidence <i></i><button aria-label="Close evidence" id=closeCard>✕</button></h3><div id=evidence></div></aside></div>
+<div class=row><span id=pages></span><i>Right-click or ••• for actions · Click row to select only</i></div></details>
+<footer>V4 design preview · Local session only <i>Sample automation, users and archive · No live assignments or screening</i></footer>
+
+<div id=pop hidden></div>
+<dialog id=settings><form method=dialog><b>Workspace owner · Preview settings</b>
+<p>Hits QC policy for newly processed articles</p><select id=policyEdit aria-label="Hits QC policy"><option>All articles</option><option>Exceptions only</option></select>
+<p>Exceptions include possible duplicates, incomplete metadata and uncertain product or country evidence. Existing records keep their original policy.</p>
+<label>Scheduled sample size<select id=size><option>6</option><option selected>200</option><option>2000</option></select></label>
+<button value=cancel>Cancel</button> <button class=blue value=apply>Apply settings</button></form></dialog>
+<dialog id=assign><form method=dialog><b id=assignTitle></b><select id=user aria-label=Reviewer><option>Me</option><option>Reviewer A</option><option>Reviewer B</option></select><button value=cancel>Cancel</button> <button class=blue value=ok>Assign</button></form></dialog>
+<dialog id=edit><form method=dialog><b>Full text access</b><select id=availability><option>Unknown</option><option>Available</option><option>Open access</option><option>Subscription required</option><option>Not available</option></select><b>Full text request</b><select id=request><option>Not requested</option><option>Requested</option><option>Received</option></select><button value=cancel>Cancel</button> <button class=blue value=ok>Update preview</button></form></dialog><script>
+const $=id=>document.getElementById(id), data=[
+['Metformin','Metabolic acidosis following treatment for type 2 diabetes','Direct match','A patient receiving metformin presented with metabolic acidosis after a period of reduced oral intake.','Metformin is listed as an active treatment. The abstract also describes reduced renal function. The authors discuss several possible contributing factors.','The product is named in the treatment history. Keep the source for initial screening.','metformin'],
+['Apixaban','Bleeding after a change in anticoagulant therapy','Possible duplicate','A patient developed bleeding during apixaban therapy.','This update reports additional follow-up after discharge.','The title and first author match HIT-038 from a prior run. The follow-up may contain new information. Compare before excluding.','apixaban'],
+['Ibuprofen','Nonprescription analgesic use in community care','Needs context','Background literature describes ibuprofen as a common analgesic.','The treatment used by the study participants is missing from the available excerpt.','Only the background mentions the product. Check the full text or put this hit on hold.','ibuprofen'],
+['Paracetamol','Analgesic exposure during pregnancy in a regional cohort','Synonym match','The authors recorded acetaminophen exposure during pregnancy.','Exposure timing was collected from participant interviews. Outcomes are reported at cohort level.','Acetaminophen maps to paracetamol in the example product dictionary. Confirm the mapping.','acetaminophen'],
+['Metformin','Patterns of treatment in newly diagnosed adults','Direct match','The cohort included adults taking metformin alone or with other therapies.','Treatment duration was available for a subset of participants.','The abstract describes a cohort exposed to this product.','metformin'],
+['Apixaban','Anticoagulant use in older adults with multiple medicines','Direct match','The medication list included apixaban and several concomitant therapies.','The report describes a review of discharge medicines.','The product appears in the medication list. Its clinical role needs screening.','apixaban']];
+async function loadAbstract(r,node){
+ node.textContent='Loading abstract…';
+ try{
+ let response=await fetch('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&retmode=xml&id='+encodeURIComponent(r.pmid),{signal:AbortSignal.timeout(12000)});
+ let xml=new DOMParser().parseFromString(await response.text(),'text/xml');
+ let text=[...xml.querySelectorAll('AbstractText')].map(x=>[x.getAttribute('Label'),x.textContent].filter(Boolean).join(' — ')).join(' ');
+ if(!text)throw Error();r.abstract=text;node.textContent=text
+ }catch{node.textContent='Abstract could not be retrieved. Open the source to check availability.'}
+}
+const el=k=>document.getElementById(k),val=k=>el(k).value.trim(),idx=k=>el(k).selectedIndex;
+const titles=["Indian Journal of Pharmacology","Indian Journal of Medical Research","Indian Pediatrics","Indian Journal of Pediatrics","Indian Journal of Dermatology","Indian Journal of Psychiatry","Indian Journal of Ophthalmology","Indian Journal of Anaesthesia","Indian Journal of Critical Care Medicine","Indian Heart Journal","Indian Journal of Cancer","Indian Journal of Gastroenterology"],abbr=['Indian J Pharmacol','Indian J Med Res','Indian Pediatr','Indian J Pediatr','Indian J Dermatol','Indian J Psychiatry','Indian J Ophthalmol','Indian J Anaesth','Indian J Crit Care Med','Indian Heart J','Indian J Cancer','Indian J Gastroenterol'];
+el('choices').innerHTML=titles.map((t,i)=>'<label><input type=checkbox value="'+i+'">'+t+'</label>').join('');
+const boxes=[...el('choices').querySelectorAll('input')],checked=()=>boxes.filter(b=>b.checked).map(b=>+b.value);
+function preset(yes){boxes.forEach(b=>b.checked=yes);el('custom').value='';sync()}
+el('ind').onclick=()=>preset(true);el('allJ').onclick=()=>preset(false);
+function strings(ep){
+ let m=idx('mode'),term=val('term'),kw=val('keywords'),parts=[];
+ const phrase=x=>'"'+x.replaceAll('"','')+'"';
+ if(term)parts.push(m===2?term:m===3?(ep?'SRC:MED AND EXT_ID:'+term:term+'[pmid]'):m===4?(ep?'DOI:'+phrase(term):phrase(term)+'[aid]'):m===0?phrase(term):term);
+ if(m<2&&kw)parts.push(kw);
+ let js=checked().map(i=>ep?titles[i]:abbr[i]);if(val('custom'))js.push(val('custom'));
+ if(js.length)parts.push(js.map(j=>ep?'JOURNAL:'+phrase(j):phrase(j)+'[ta]').join(' OR '));
+ let s=val('start'),e=val('end');
+ if(s&&e)parts.push(ep?'FIRST_PDATE:['+s+' TO '+e+']':(s+':'+e).replaceAll('-','/')+(idx('basis')?'[crdt]':'[dp]'));
+ if(idx('language'))parts.push(ep?'LANG:'+val('language'):el('language').selectedOptions[0].text+'[la]');
+ return parts.map(x=>'('+x+')').join(' AND ')
+}
+function sync(){
+ let p=idx('provider'),local=p===3,m=idx('mode');
+ el('mode').options[2].disabled=p>=2;if(p>=2&&m===2){m=1;el('mode').selectedIndex=m}
+ el('termLabel').textContent=['Brand or generic name','Search terms','Native search string','PubMed ID','Digital object identifier'][m];
+ el('term').placeholder=['e.g. metformin','e.g. anticoagulant','(metformin OR Glucophage) AND acidosis','e.g. 27186054','10.xxxx/example'][m];
+ el('extra').hidden=m>1;el('local').hidden=!local;el('ris').required=local;
+ el('languageBox').hidden=local;el('journals').hidden=local;
+ el('basis').options[1].disabled=p!==0;if(p!==0)el('basis').selectedIndex=0;
+ el('jtitle').textContent='1.2　Journal & source selection · '+(checked().length||val('custom')?(checked().length+Number(!!val('custom')))+' selected':'All indexed titles')+'   /   12 India presets + custom';
+ el('hint').textContent=local?'Search RIS titles, abstracts and keywords locally. Date filters require full dates.':'Public terms only. Search sends the query to the selected index. First 20 per source. Boolean mode uses one index.';
+ el('query').textContent=local?'RIS · literal match in local file · '+val('term')+' '+(m<2?val('keywords'):''):[0,1].filter(x=>x===p||p===2).map(x=>(x?'Europe PMC':'PubMed')+' · '+strings(x)).join('\n');
+}
+el('searchForm').oninput=sync;el('term').oninvalid=()=>el('criteria').open=true;el('ris').oninvalid=el('term').oninvalid;
+el('range').onchange=()=>{let days=Number(val('range')),now=new Date(),iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);if(days){el('end').value=iso(now);now.setDate(now.getDate()-days+1);el('start').value=iso(now)}else if(idx('range')===0)el('start').value=el('end').value='';sync()};
+for(let k of ['start','end'])el(k).onchange=()=>{el('range').selectedIndex=4;sync()};
+el('clearManual').onclick=()=>{el('searchForm').reset();clearResults();el('results').replaceChildren();sync()};
+function readRIS(raw,m,t,k,s,e){
+ let rows=[],skipped=0;
+ for(let r of raw.split(/^ER\s*-/m)){
+ let obj={};for(let line of r.split(/\r?\n/)){let a=line.match(/^([A-Z0-9]{2})\s*-\s*(.*)/);if(a)obj[a[1]]=(obj[a[1]]||'')+' '+a[2].trim()}
+ let name=(obj.TI||obj.T1||'').trim();if(!name)continue;
+ let text=[name,obj.KW,obj.AB,obj.N2].join(' ').toLowerCase();
+ if(m===3?![obj.ID,obj.AN,obj.PM].some(x=>x?.trim()===t):m===4?obj.DO?.trim().toLowerCase()!==t.toLowerCase():![t,k].every(x=>text.includes(x.toLowerCase())))continue;
+ let d=(obj.DA||obj.Y1||obj.PY||'').trim().replaceAll('/','-').slice(0,10);
+ if(s&&!/^\d{4}-\d\d-\d\d$/.test(d)){skipped++;continue}if(s&&(d<s||d>e))continue;
+ let names=[...r.matchAll(/^(?:AU|A1)\s*-\s*(.*)/gm)].map(x=>x[1]);rows.push({name,source:'RIS',journal:obj.JO||obj.JF||obj.T2||'',year:d.slice(0,4),doi:obj.DO?.trim(),sid:(obj.ID||obj.AN)?.trim(),authors:names.join(' · '),first:names[0],abstract:obj.AB||obj.N2})
+ }return {rows,skipped}
+}
+const json=async url=>{let res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(16000)});if(!res.ok)throw Error();return res.json()};
+async function lookup(ep,str){
+ let code=encodeURIComponent(str);
+ if(ep){let r=await json('https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=20&query='+code);
+ return [r.hitCount,r.resultList.result.map(a=>({name:a.title||a.id,source:'Europe PMC',journal:a.journalInfo?.journal?.title||a.journalTitle||'',doi:a.doi,pmid:a.pmid,sid:a.id,authors:a.authorString,first:a.authorList?.author?.[0]?.fullName,year:a.pubYear,abstract:a.abstractText?.replace(/<[^>]*>/g,' '),access:a.isOpenAccess==='Y'?'Open access':'Unknown',url:'https://europepmc.org/article/'+encodeURIComponent(a.source)+'/'+encodeURIComponent(a.id)}))]}
+ let root='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/',r=(await json(root+'esearch.fcgi?db=pubmed&retmode=json&retmax=20&term='+code)).esearchresult;
+ if(!r||r.errorlist?.fieldsnotfound?.length)throw Error();
+ if(!r.idlist.length)return [r.count,[]];
+ await new Promise(ok=>setTimeout(ok,420));
+ let out=(await json(root+'esummary.fcgi?db=pubmed&retmode=json&id='+r.idlist.join(','))).result;
+ return [r.count,r.idlist.map(id=>{let a=out[id];return {name:a.title||id,source:'PubMed',pmid:id,sid:id,doi:a.articleids?.find(x=>x.idtype==='doi')?.value,journal:a.fulljournalname||a.source,authors:a.authors?.map(x=>x.name).join(' · '),first:a.authors?.[0]?.name,year:a.pubdate?.slice(0,4),url:'https://pubmed.ncbi.nlm.nih.gov/'+id+'/'}})]
+}
+function line(txt,meta='',url='',err=false){
+ const d=document.createElement('div'),a=document.createElement(url?'a':'b');a.textContent=txt;if(url){a.href=url;a.target='_blank';a.rel='noopener noreferrer'}d.append(a);
+ if(meta){let small=document.createElement('small');small.textContent=meta;d.append(small)}if(err)d.className='problem';el('results').append(d)
+}
+el('searchForm').onsubmit=async ev=>{
+ ev.preventDefault();sync();let results=el('results'),p=idx('provider'),m=idx('mode'),t=val('term'),s=val('start'),e=val('end'),k=m<2?val('keywords'):'';
+ results.replaceChildren();$('manualResults').open=true;
+ if(!t||(m===3&&!/^\d+$/.test(t))||(m===4&&!/^10\.\d{4,9}\/\S+$/i.test(t)))return line('Check the search term or identifier.','','',true);
+ if((s||e)&&(!s||!e||s>e))return line('Select both dates in chronological order.','','',true);
+ clearResults();$('manualResults').open=true;let queries=[strings(0),strings(1)],file=el('ris').files[0];let inputs=[...ev.target.querySelectorAll('button,input,select')];inputs.forEach(a=>a.disabled=true);
+ el('runSearch').textContent='Searching…';
+ try{
+ if(p===3){let {rows,skipped}=readRIS(await file.text(),m,t,k,s,e);line('RIS · '+rows.length+' matches · '+t,'In manual results only. Missing full dates skipped: '+skipped);receive(rows);return}
+ for(let ep of [0,1].filter(x=>p===2||p===x)){
+ let str=queries[ep],url=(ep?'https://europepmc.org/search?query=':'https://pubmed.ncbi.nlm.nih.gov/?term=')+encodeURIComponent(str),label=ep?'Europe PMC':'PubMed';
+ try{let [count,rows]=await lookup(ep,str);line(label+' · '+count+' matches · '+rows.length+' shown ↗',str,url);receive(rows)}
+ catch{line('Open '+label+' search ↗','Could not retrieve results here. Run this query directly in the index. '+str,url,true)}
+ }
+ }catch{line('Unable to read the selected file.','','',true)}
+ finally{inputs.forEach(a=>a.disabled=false);el('runSearch').textContent='Search articles →';sync()}
+};sync();
+let manual=[],scheduled=[],added=[],archive=[],selected=new Set(),candidates=[],policy=0,page=0,view=[],current,context,assignFn,limit=3000,sourceCheck;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),low=x=>String(x||'').toLowerCase().trim(),label=(t,c='')=>'<span class="tag '+c+'">'+esc(t)+'</span>';
+function sample(i){
+ let j=i%6,a=data[j],n=i+61,b=j===1,place=['India','India, UK','Unknown','Canada','Not reported','Germany'][j],auth=['A Rao, M Das','K Sen, S Patel','R Kumar, T Paul','L Roy, J Smith','A Khan, R Nath','F Weber, P Shah'][j];
+ return {name:a[1]+(i>=6?' · Sample '+n:''),source:j%2?'Europe PMC':'PubMed',journal:titles[[0,9,4,2,1,8][j]],sid:'DEMO-'+n,doi:j===2?'':'10.0000/demo.'+n,pmid:'SIM-'+n,first:auth.split(',')[0],authors:auth,year:'2026',country:place,drug:a[0],status:j===2?'Mention only':'Candidate',abstract:a[3]+' '+a[4]+(j===0?' The case occurred in India. The authors suspected metformin.':j===1?' Cases occurred in India and the UK.':j===3?' The cohort was observed in Canada.':j===5?' The review describes cases in Germany.':''),access:['Open access','Subscription required','Unknown','Available','Not available','Open access'][j],fta:['Not requested','Requested','Not requested','Received','Not requested','Not requested'][j],owner:'Unassigned',origin:'Scheduled',stage:b||j===2||j===4?'Exception':'Pending Hits QC',dup:b,policy:0,synthetic:true,suspect:j===0?'Metformin':'Unconfirmed'}
+}
+const all=()=>[...added,...scheduled],db=()=>all().concat(archive);
+function notify(s){$('alert').hidden=false;$('alert').textContent=s;clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('alert').hidden=true,4500)}
+function norm(x){return low(x).replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:|pmid:)\s*/,'')}
+function similar(a,b){
+ let words=t=>new Set(low(t).split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>2)),x=words(a),y=words(b);
+ if(Math.min(x.size,y.size)<4)return false;
+ return [...x].filter(w=>y.has(w)).length/new Set([...x,...y]).size>=.8
+}
+function related(a,b){return a!==b&&(['doi','pmid'].some(k=>a[k]&&norm(a[k])===norm(b[k]))||(a.sid&&a.source===b.source&&norm(a.sid)===norm(b.sid))||low(a.name)===low(b.name)||(!a.synthetic&&!b.synthetic&&similar(a.name,b.name)))}
+function find(r,k,t){return (k==='name'&&similar(r.name,t))||(k==='any'?['name','doi','pmid','sid','authors','first','drug','journal','source','year','country','owner']: [k]).some(f=>['doi','pmid','sid'].includes(f)&&k!=='any'?norm(r[f])===norm(t):low(r[f]).includes(low(t)))}
+function grid(where,rows){
+ let oldX=$(where).scrollLeft,oldY=$(where).scrollTop;let m=where==='mt',h=where==='hits',cols=[...(m?['']:[]),'Article title','Source / journal','DOI','PMID / Source ID','Authors','Primary author',...(h?['Country of incidence','Primary product','Full text','FTA','Owner','Hits QC','Next stage']:m?['Transfer']:['Record scope','Stage']),''];
+ const cell=(s,html,cl='')=>'<td class="'+cl+'" title="'+esc(s||'Not reported')+'">'+(html||esc(s||'—'))+'</td>';
+ $(where).innerHTML=rows.length?'<table><thead><tr>'+cols.map((x,i)=>'<th>'+(m&&!i?'<input type=checkbox id=bulk aria-label="Select all remaining results">':x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>{
+ let qc=r.qc||(r.stage==='Processing'?'Processing':r.stage==='Exception'?'Exception':'Pending'),src=r.source+' · '+r.journal;
+ return '<tr tabindex=0 data-i="'+i+'" class="'+(current===r?'active':'')+'">'+(m?cell('Select','<input aria-label="Select result '+(i+1)+'" type=checkbox '+(selected.has(r)?'checked ':'')+(r.sent?'disabled':'')+'>'):'')+cell(r.name,null,'title')+cell(src,label(r.source)+esc(r.journal))+cell(r.doi)+cell([r.pmid,r.sid!==r.pmid?r.sid:null].filter(Boolean).join(' / '))+cell(r.authors)+cell(r.first)+(h?cell(r.country||'Unknown')+cell(r.drug||'Unknown')+cell(r.access||'Unknown')+cell(r.fta||'Not requested')+cell(r.owner,label(r.owner,'dim'))+cell(qc,label(qc,qc==='Exception'?'warn':r.qc?'done':''))+cell(r.stage==='AI initial screening'?r.stage:'—'):m?cell(r.sent?'Sent':'Not sent'):cell(r.archived?'Archived':'Today')+cell(r.stage))+cell('Actions','<button aria-label="Actions for row '+(i+1)+'">•••</button>')+'</tr>'
+ }).join('')+'</tbody></table>':'<div class=note>'+(m?'Run a search or load the sample results to test assignment.':'No matching records.')+'</div>';
+ $(where).rowsData=rows;$(where).scrollLeft=oldX;$(where).scrollTop=oldY;if(h)syncScroll();
+ if(m&&$('bulk')){$('bulk').checked=!!selected.size&&selected.size===manual.filter(r=>!r.sent).length;$('bulk').indeterminate=!!selected.size&&!$('bulk').checked}
+}
+function manuals(){grid('mt',manual);$('mc').textContent=' · '+manual.length;$('sel').textContent=selected.size+' selected';for(let k of ['selfBtn','send','toUser'])$(k).disabled=!selected.size;$('check').disabled=selected.size!==1}
+function refresh(reset=false){
+ if(reset)page=0;
+ view=all().filter(r=>(!val('q')||find(r,'any',val('q')))&&['fl','origin','owned'].every((k,i)=>!idx(k)||r[['stage','origin','owner'][i]]===val(k)));
+ page=Math.max(0,Math.min(page,Math.ceil(view.length/100)-1));let n=page*100;
+ grid('hits',view);$('hc').textContent=' · '+view.length+' of '+all().length;$('pages').textContent=view.length+' records · scroll to browse';
+ if(reset)$('hits').scrollTop=0;
+}
+function resetFilters(){for(let k of ['fl','origin','owned'])$(k).selectedIndex=0;$('q').value='';refresh(true)}
+function show(r,type){
+ current=r;context=type;$('card').hidden=false;$('grip').hidden=false;$('split').classList.add('opened');$('card').scrollTop=0;syncScroll();
+ const info=Object.entries({'Source':r.source,'Journal':r.journal,'DOI':r.doi,'PMID':r.pmid,'Source ID':r.sid,'Authors':r.authors,'Primary author':r.first,'Year':r.year,'Country of incidence':r.country||'Unknown','Primary product':r.drug,'Suspect drug':r.suspect||'Unconfirmed','Full text':r.access||'Unknown','FTA':r.fta||'Not requested','Origin':r.origin,'Owner':r.owner,'Stage':r.stage,'Hits QC policy':r.policy==null?'—':r.policy?'Exceptions only':'All articles'});
+ $('evidence').innerHTML=label(r.synthetic?'Synthetic example':r.source)+' <h2>'+esc(r.name)+'</h2><b>Abstract</b><p id=ab>'+esc(r.abstract||'Abstract unavailable in this record.')+'</p><dl>'+info.map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v||'Not reported')+'</dd>').join('')+'</dl>'+(r.dup?'<p>Potential duplicate. Compare the earlier record before deciding.</p>':'')+(type==='dt'&&sourceCheck?'<hr><b>Compare with selected article</b><p>'+esc(sourceCheck.name)+'</p>'+esc([sourceCheck.doi,sourceCheck.pmid,sourceCheck.abstract].filter(Boolean).join(' · ')):'');
+ if(r.url){let a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open source ↗';$('evidence').append(a)}
+ if(!r.abstract&&r.pmid&&!r.synthetic)loadAbstract(r,$('ab'))
+}
+function closePanel(){$('card').hidden=true;$('grip').hidden=true;$('split').classList.remove('opened');syncScroll();current=null;$('pop').hidden=true}
+function compare(r){
+ sourceCheck=r;$('dup').open=true;$('dup').querySelectorAll('details').forEach(x=>x.open=true);$('needle').value=r.name;$('scope').selectedIndex=$('field').selectedIndex=0;
+ candidates=db().filter(x=>related(r,x));dups(' · Compared title and identifiers');closePanel();$('dup').scrollIntoView({block:'nearest'})
+}
+function dups(s=''){$('dc').textContent=' · '+candidates.length+' candidates'+s;grid('dt',candidates)}
+$('dupparams').onsubmit=e=>{e.preventDefault();sourceCheck=null;let scope=idx('scope'),t=val('needle');candidates=db().filter(r=>!scope||(scope===3?!!r.archived:!r.archived)).filter(r=>find(r,val('field'),t));dups();$('dt').parentElement.open=true};
+function assign(fn){assignFn=fn;$('assignTitle').textContent='Assign to reviewer';$('assign').returnValue='';$('assign').showModal()}
+$('assign').onclose=()=>{if($('assign').returnValue==='ok')assignFn(val('user'))};
+function transfer(rows,owner='Unassigned'){
+ let batch=[];for(let r of rows){
+ if(r.sent)continue;r.sent=true;selected.delete(r);
+ let a={...r,stage:'Processing',owner,origin:'Manual',policy,fta:'Not requested',qc:null};a.dup=db().some(b=>related(b,a));added.unshift(a);batch.push(a)}
+ if(!batch.length)return;
+ closePanel();manuals();resetFilters();$('worklist').open=true;notify(batch.length+' sent to Hits processing · '+owner);
+ setTimeout(()=>{for(let r of batch){
+ let risk=r.dup||!r.authors||!r.drug||!r.abstract||!r.country||['Not reported','Unknown'].includes(r.country)||!(r.doi||r.pmid||r.sid)||r.status==='Mention only';
+ if(!r.synthetic){r.country='Unknown';r.suspect='Unconfirmed';risk=true}
+ r.stage=risk?'Exception':r.policy?'AI initial screening':'Pending Hits QC';
+ if(!risk&&r.policy)r.qc='Not required';
+ if(current===r)show(r,'hits')
+ }refresh();notify('Processing simulation finished · See section 3')},950)
+}
+function popup(r,type,x,y){
+ let p=$('pop');p.replaceChildren();function item(t,fn){let b=document.createElement('button');b.textContent=t;b.onclick=()=>{p.hidden=true;fn()};p.append(b)}
+ item('View Abstract',()=>show(r,type));item('View Article Details',()=>{show(r,type);$('evidence').querySelector('dl').scrollIntoView({block:'nearest'})});item('View Full Text',()=>{show(r,type);$('evidence').querySelector('dl').scrollIntoView({block:'nearest'})});if(type!=='dt')item('Check duplicate',()=>compare(r));
+ if(type==='mt'&&!r.sent){item('Send to Hits Worklist',()=>transfer([r]));item('Self-assign',()=>transfer([r],'Me'));item('Assign to user…',()=>assign(u=>transfer([r],u)))}
+ if(type==='hits'&&!r.qc&&r.stage!=='Processing'){
+ let change=()=>{refresh();if(current===r)show(r,type)};
+ item('Self-assign',()=>{r.owner='Me';change()});item('Assign to user…',()=>assign(u=>{r.owner=u;change()}));
+ item('Update full text / FTA…',()=>{editRecord=r;$('availability').value=r.access||'Unknown';$('request').value=r.fta||'Not requested';$('edit').returnValue='';$('edit').showModal()});
+ item('Review Hits QC…',()=>{show(r,type);$('evidence').insertAdjacentHTML('afterbegin','<div class=note><b>Human Hits QC · Simulation</b><p>Check the metadata, source evidence and any duplicate candidates. Hold unresolved records.</p><label><input id=verified type=checkbox> Checked and cleared for screening</label><p><button id=approve class=blue disabled>Approve for AI initial screening</button> <button id=hold>Hold</button></p></div>');$('verified').onchange=()=>{$('approve').disabled=!$('verified').checked};$('approve').onclick=()=>{r.qc='Completed';r.stage='AI initial screening';change()};$('hold').onclick=()=>{r.stage='Exception';change()}})
+ }
+ p.hidden=false;p.style.left=Math.max(0,Math.min(x,innerWidth-p.offsetWidth-8))+'px';p.style.top=Math.max(0,Math.min(y,innerHeight-p.offsetHeight-8))+'px';p.firstChild.focus({preventScroll:true})
+}
+let editRecord;
+$('edit').onclose=()=>{if($('edit').returnValue==='ok'){editRecord.access=val('availability');editRecord.fta=val('request');refresh();if(current===editRecord)show(current,'hits')}};
+for(let id of ['mt','hits','dt']){
+ let root=$(id);function click(e){
+ let row=e.target.closest('tr[data-i]');if(!row||e.target.tagName==='INPUT')return;let r=root.rowsData[+row.dataset.i];
+ if(e.key&&!['Enter','ContextMenu','F10'].includes(e.key))return;
+ e.preventDefault();if(e.type==='contextmenu'||e.target.tagName==='BUTTON'||['ContextMenu','F10'].includes(e.key))popup(r,id,e.clientX||row.getBoundingClientRect().left+100,e.clientY||row.getBoundingClientRect().bottom);else {root.querySelectorAll('tr.active').forEach(x=>x.classList.remove('active'));row.classList.add('active');}
+ }root.onclick=root.oncontextmenu=root.onkeydown=click
+}
+$('mt').onchange=e=>{let t=e.target;if(t.id==='bulk')selected=new Set(t.checked?manual.filter(r=>!r.sent):[]);else{let r=manual[+t.closest('tr').dataset.i];if(t.checked)selected.add(r);else selected.delete(r)}manuals()};
+$('closeCard').onclick=closePanel;
+document.onpointerdown=e=>{if(!$('pop').contains(e.target))$('pop').hidden=true};
+document.onkeydown=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){if(!$('pop').hidden)$('pop').hidden=true;else closePanel()}};
+$('grip').onpointerdown=e=>e.target.setPointerCapture(e.pointerId);$('grip').onpointermove=e=>{if(e.target.hasPointerCapture(e.pointerId))$('split').style.setProperty('--panel',Math.max(260,Math.min($('split').clientWidth*.65,$('split').getBoundingClientRect().right-e.clientX))+'px')};
+$('send').onclick=()=>transfer([...selected]);$('selfBtn').onclick=()=>transfer([...selected],'Me');$('toUser').onclick=()=>assign(u=>transfer([...selected],u));$('check').onclick=()=>compare([...selected][0]);
+
+function seed(){scheduled=Array.from({length:limit},(_,i)=>scheduled[i]||sample(i));refresh(true)}
+$('settings').onclose=()=>{if($('settings').returnValue==='apply'){policy=idx('policyEdit');limit=+val('size');seed();notify('Owner policy applies to new transfers only.')}};
+
+for(let k of ['fl','q','origin','owned'])$(k).oninput=()=>refresh(true);
+function receive(rows){manual.push(...rows);$('manualResults').open=true;manuals()}
+function clearResults(){manual=[];selected.clear();$('results').replaceChildren();manuals();if(context==='mt')closePanel()}
+$('example').onclick=()=>{clearResults();receive([0,1,2,3].map((j,i)=>({...sample(j),name:sample(j).name+(i===1?'':' · New report'),doi:'10.0000/manual.'+i,pmid:'SIM-M'+i,sid:'MAN-'+i,origin:'Manual',stage:'Search result',policy:null})));$('results').textContent='Four synthetic results. Row 2 shares a title with a prior article.'};
+$('reset').onclick=()=>location.reload();
+function syncScroll(){let h=$('hits'),r=$('hscroll');r.max=Math.max(0,h.scrollWidth-h.clientWidth);r.value=h.scrollLeft;}
+$('hits').onscroll=syncScroll;$('hscroll').oninput=()=>{$('hits').scrollLeft=+$('hscroll').value};$('leftScroll').onclick=()=>{$('hits').scrollLeft-=180};$('rightScroll').onclick=()=>{$('hits').scrollLeft+=180};new ResizeObserver(syncScroll).observe($('hits'));
+archive=[{...sample(1),sid:'DEMO-038',pmid:'SIM-038',doi:'10.0000/demo.38',archived:true,stage:'Completed',abstract:'Earlier report describes bleeding during apixaban treatment up to discharge.'}];seed();manuals();
+</script></html>

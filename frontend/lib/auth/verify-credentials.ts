@@ -1,107 +1,43 @@
 import "server-only";
-
 import { getPostgresPool } from "@/lib/database/postgres";
-
 import { verifyPassword } from "./password";
 
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_MINUTES = 15;
+const invalid = { ok: false, reason: "invalid_credentials" } as const;
 
-interface IdentityRow {
-  id: string;
-  email: string;
-  display_name: string;
-  password_hash: string | null;
-  failed_login_attempts: number;
-  locked_until: string | null;
-  status: string;
+function positiveInteger(name: string) {
+  const value = Number(process.env[name]);
+  if (!Number.isSafeInteger(value) || value < 1 || value > 2147483647) {
+    throw new Error(`Configure a positive integer for ${name}`);
+  }
+  return value;
 }
 
-export type IdentityCredentialCheckResult =
-  | {
-      ok: true;
-      userId: string;
-      email: string;
-      displayName: string;
-    }
-  | { ok: false; reason: "invalid_credentials" | "account_locked" };
-
-async function authenticateIdentity(
-  email: string,
-  password: string,
-): Promise<IdentityCredentialCheckResult> {
+export async function verifyIdentityCredentials(email: string, password: string) {
+  const threshold = positiveInteger("LOGIN_MAX_FAILED_ATTEMPTS");
+  const minutes = positiveInteger("LOGIN_LOCKOUT_MINUTES");
   const pool = getPostgresPool();
-
-  const userResult = await pool.query<IdentityRow>(
-    `SELECT id, email, display_name, password_hash, failed_login_attempts, locked_until, status
-       FROM application_users
-      WHERE lower(email) = lower($1)
-      LIMIT 1`,
-    [email],
+  const { rows } = await pool.query<{ id: string; password_hash: string | null; eligible: boolean }>(
+    `SELECT id, password_hash,
+            status = 'active' AND (locked_until IS NULL OR locked_until <= now()) AS eligible
+       FROM application_users WHERE lower(email) = lower($1) LIMIT 2`,
+    [email.trim()],
   );
+  if (rows.length !== 1 || !rows[0].eligible || !rows[0].password_hash) return invalid;
+  const user = rows[0];
+  const matches = await verifyPassword(password, user.password_hash);
 
-  const user = userResult.rows[0];
-
-  // Deliberately identical failure path for missing users and wrong passwords.
-  if (!user || user.status !== "active") {
-    return { ok: false, reason: "invalid_credentials" };
-  }
-
-  if (user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
-    return { ok: false, reason: "account_locked" };
-  }
-
-  const passwordValid = await verifyPassword(password, user.password_hash);
-
-  if (!passwordValid) {
-    const lockoutResult = await pool.query<{ failed_login_attempts: number }>(
-      `UPDATE application_users
-          SET failed_login_attempts = failed_login_attempts + 1,
-              locked_until = CASE
-                WHEN failed_login_attempts + 1 >= $2
-                  THEN now() + ($3::text || ' minutes')::interval
-                ELSE locked_until
-              END,
-              updated_at = now()
-        WHERE id = $1
-        RETURNING failed_login_attempts`,
-      [user.id, MAX_FAILED_ATTEMPTS, String(LOCKOUT_MINUTES)],
-    );
-
-    return {
-      ok: false,
-      reason:
-        (lockoutResult.rows[0]?.failed_login_attempts ?? 0) >= MAX_FAILED_ATTEMPTS
-          ? "account_locked"
-          : "invalid_credentials",
-    };
-  }
-
-  await pool.query(
+  // Recheck authority after bcrypt. Concurrent updates increment the current row.
+  const result = await pool.query(
     `UPDATE application_users
-        SET failed_login_attempts = 0,
-            locked_until = NULL,
-            last_login_at = now(),
+        SET failed_login_attempts = CASE WHEN $3 THEN 0 ELSE failed_login_attempts + 1 END,
+            locked_until = CASE WHEN NOT $3 AND failed_login_attempts + 1 >= $4
+                                THEN now() + make_interval(mins => $5) ELSE NULL END,
+            last_login_at = CASE WHEN $3 THEN now() ELSE last_login_at END,
             updated_at = now()
-      WHERE id = $1`,
-    [user.id],
+      WHERE id = $1 AND password_hash = $2 AND lower(email) = lower($6)
+        AND status = 'active' AND (locked_until IS NULL OR locked_until <= now())`,
+    [user.id, user.password_hash, matches, threshold, minutes, email.trim()],
   );
-
-  return {
-    ok: true,
-    userId: user.id,
-    email: user.email,
-    displayName: user.display_name,
-  };
-}
-
-/**
- * Identity-first authentication. No tenant/client/module selection is accepted
- * or trusted during credential verification.
- */
-export async function verifyIdentityCredentials(
-  email: string,
-  password: string,
-): Promise<IdentityCredentialCheckResult> {
-  return authenticateIdentity(email, password);
+  if (!matches || result.rowCount !== 1) return invalid;
+  return { ok: true, userId: user.id } as const;
 }

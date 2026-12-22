@@ -93,15 +93,8 @@ export class AG17SafetyAdapter {
   private async ensureInitialized(): Promise<void> {
     if (this.initialized) return;
 
-    try {
-      const ag17Module = await import('../../../../Agentic_AI/AG17_Safety_Information_Detection/src/canonical/frontend/lib/pv-safety-assessment/assessment-engine.js');
-      this.safetyService = ag17Module;
-      this.initialized = true;
-    } catch (err) {
-      console.warn('[AG17Adapter] Could not load AG17, using fallback:', err);
-      this.safetyService = null;
-      this.initialized = true;
-    }
+    this.safetyService = await import('../../../../Agentic_AI/AG17_Safety_Information_Detection/src/canonical/frontend/lib/pv-safety-assessment/assessment-engine.js');
+    this.initialized = true;
   }
 
   /**
@@ -110,17 +103,7 @@ export class AG17SafetyAdapter {
   async assessSafety(input: PvSafetyAssessmentInput): Promise<PvSafetyAssessmentResult> {
     await this.ensureInitialized();
 
-    if (!this.safetyService || !this.safetyService.assessPvSafety) {
-      // Fallback implementation
-      return this.fallbackAssess(input);
-    }
-
-    try {
-      return this.safetyService.assessPvSafety(input);
-    } catch (err) {
-      console.warn('[AG17Adapter] Assessment failed, using fallback:', err);
-      return this.fallbackAssess(input);
-    }
+    return this.safetyService.assessPvSafety(input);
   }
 
   /**
@@ -170,160 +153,13 @@ export class AG17SafetyAdapter {
     exclusionCanBeFinalized: boolean;
     manualReviewRequired: boolean;
   }> {
-    await this.ensureInitialized();
-
-    if (!this.safetyService || !this.safetyService.determineSafetyRelevance) {
-      return this.fallbackDetermineRelevance(input);
-    }
-
-    try {
-      return this.safetyService.determineSafetyRelevance(input);
-    } catch (err) {
-      return this.fallbackDetermineRelevance(input);
-    }
-  }
-
-  // ============================================================================
-  // FALLBACK IMPLEMENTATIONS
-  // ============================================================================
-
-  private fallbackAssess(input: PvSafetyAssessmentInput): PvSafetyAssessmentResult {
-    // Determine seriousness
-    let manualReviewRequired = false;
-    const criteriaMet: string[] = [];
-
-    if (input.seriousnessInput) {
-      if (input.seriousnessInput.death) { criteriaMet.push('DEATH'); manualReviewRequired = true; }
-      if (input.seriousnessInput.lifeThreatening) { criteriaMet.push('LIFE_THREATENING'); manualReviewRequired = true; }
-      if (input.seriousnessInput.hospitalization) { criteriaMet.push('HOSPITALIZATION'); manualReviewRequired = true; }
-      if (input.seriousnessInput.disability) { criteriaMet.push('DISABILITY'); manualReviewRequired = true; }
-      if (input.seriousnessInput.congenitalAnomaly) { criteriaMet.push('CONGENITAL_ANOMALY'); manualReviewRequired = true; }
-      if (input.seriousnessInput.medicallySignificant) { criteriaMet.push('MEDICALLY_SIGNIFICANT'); manualReviewRequired = true; }
-    }
-
-    // Determine safety relevance
-    const specialSituationPresent = input.specialSituations.length > 0;
-    const conflictingSafetyInputs = [input.humanPopulation, input.identifiablePatient, input.adverseEventOrReaction].some(s => s === 'CONFLICTING');
-
-    let safetyRelevance: PvSafetyAssessmentResult['safetyRelevance'] = 'UNRESOLVED';
-    let caseSafetyPresent: boolean | null = null;
-    let aggregateSafetyPresent: boolean | null = null;
-
-    if (conflictingSafetyInputs) {
-      safetyRelevance = 'UNRESOLVED';
-      aggregateSafetyPresent = (input.aggregateSafetyEvidence?.length ?? 0) > 0;
-    } else {
-      aggregateSafetyPresent = (input.aggregateSafetyEvidence?.length ?? 0) > 0;
-
-      if (
-        input.humanPopulation === 'PRESENT' &&
-        input.identifiablePatient === 'PRESENT' &&
-        (input.adverseEventOrReaction === 'PRESENT' || specialSituationPresent)
-      ) {
-        caseSafetyPresent = true;
-      } else if (
-        input.humanPopulation === 'ABSENT' ||
-        input.identifiablePatient === 'ABSENT' ||
-        (input.adverseEventOrReaction === 'ABSENT' && !specialSituationPresent)
-      ) {
-        caseSafetyPresent = false;
-      }
-
-      if (caseSafetyPresent && aggregateSafetyPresent) safetyRelevance = 'BOTH';
-      else if (caseSafetyPresent) safetyRelevance = 'CASE_SAFETY';
-      else if (aggregateSafetyPresent) safetyRelevance = 'AGGREGATE_SAFETY';
-      else if (caseSafetyPresent === false) safetyRelevance = 'NONE';
-      else safetyRelevance = 'UNRESOLVED';
-    }
-
-    const fullScreeningRequired = safetyRelevance === 'CASE_SAFETY' || safetyRelevance === 'AGGREGATE_SAFETY' || safetyRelevance === 'BOTH';
-    const exclusionCanBeFinalized = safetyRelevance === 'NONE' && input.sourceCoverage === 'FULL_TEXT' && !manualReviewRequired;
-
-    // Product assessments
-    const productAssessments = input.products.map(p => {
-      let suspectForEvent: boolean | null = null;
-      const rationale: string[] = [];
-
-      if (['SUSPECT', 'CO_SUSPECT'].includes(p.role) && p.eventRelation === 'SUPPORTED' && !['RULED_OUT', 'ATTRIBUTED_TO_OTHER_CAUSE'].includes(p.authorCausality)) {
-        suspectForEvent = true;
-      } else if (['CONCOMITANT', 'TREATMENT', 'PRODUCT_MENTION'].includes(p.role) || p.eventRelation === 'NOT_SUPPORTED' || ['RULED_OUT', 'ATTRIBUTED_TO_OTHER_CAUSE'].includes(p.authorCausality)) {
-        suspectForEvent = false;
-      }
-
-      if (p.authorCausality === 'ATTRIBUTED' || p.authorCausality === 'POSSIBLY_RELATED') rationale.push('Source attributes event to product');
-      if (p.authorCausality === 'RULED_OUT' || p.authorCausality === 'ATTRIBUTED_TO_OTHER_CAUSE') rationale.push('Source rules out product');
-
-      return { productId: p.productId, suspectForEvent, rationale };
-    });
-
-    return {
-      seriousness: criteriaMet.length > 0 ? { manualReviewRequired, criteriaMet } : undefined,
-      sourceCoverage: input.sourceCoverage,
-      publicationType: input.publicationType,
-      safetyRelevance,
-      caseSafetyPresent,
-      aggregateSafetyPresent,
-      fullScreeningRequired,
-      exclusionCanBeFinalized,
-      manualReviewRequired,
-      productAssessments,
-      specialSituations: input.specialSituations,
-      finalDiagnosis: input.finalDiagnosis,
-      symptoms: input.symptoms || [],
-      rationale: [],
-      appliedKnowledgeObjectIds: [],
-      knowledgeGaps: [],
-    };
-  }
-
-  private fallbackDetermineRelevance(input: PvSafetyAssessmentInput) {
-    const specialSituationPresent = input.specialSituations.length > 0;
-    const conflictingSafetyInputs = [input.humanPopulation, input.identifiablePatient, input.adverseEventOrReaction].some(s => s === 'CONFLICTING');
-
-    let safetyRelevance: PvSafetyAssessmentResult['safetyRelevance'] = 'UNRESOLVED';
-    let caseSafetyPresent: boolean | null = null;
-    let aggregateSafetyPresent = (input.aggregateSafetyEvidence?.length ?? 0) > 0;
-
-    if (conflictingSafetyInputs) {
-      safetyRelevance = 'UNRESOLVED';
-    } else {
-      if (
-        input.humanPopulation === 'PRESENT' &&
-        input.identifiablePatient === 'PRESENT' &&
-        (input.adverseEventOrReaction === 'PRESENT' || specialSituationPresent)
-      ) {
-        caseSafetyPresent = true;
-      } else if (
-        input.humanPopulation === 'ABSENT' ||
-        input.identifiablePatient === 'ABSENT' ||
-        (input.adverseEventOrReaction === 'ABSENT' && !specialSituationPresent)
-      ) {
-        caseSafetyPresent = false;
-      }
-
-      if (caseSafetyPresent && aggregateSafetyPresent) safetyRelevance = 'BOTH';
-      else if (caseSafetyPresent) safetyRelevance = 'CASE_SAFETY';
-      else if (aggregateSafetyPresent) safetyRelevance = 'AGGREGATE_SAFETY';
-      else if (caseSafetyPresent === false) safetyRelevance = 'NONE';
-      else safetyRelevance = 'UNRESOLVED';
-    }
-
-    const fullScreeningRequired = safetyRelevance === 'CASE_SAFETY' || safetyRelevance === 'AGGREGATE_SAFETY' || safetyRelevance === 'BOTH';
-    const exclusionCanBeFinalized = safetyRelevance === 'NONE' && input.sourceCoverage === 'FULL_TEXT';
-    const manualReviewRequired = input.seriousnessInput ? Object.values(input.seriousnessInput).some(v => v) : false;
-
-    return {
-      safetyRelevance,
-      caseSafetyPresent,
-      aggregateSafetyPresent,
-      fullScreeningRequired,
-      exclusionCanBeFinalized,
-      manualReviewRequired,
-    };
+    const { safetyRelevance, caseSafetyPresent, aggregateSafetyPresent, fullScreeningRequired,
+      exclusionCanBeFinalized, manualReviewRequired } = await this.assessSafety(input);
+    return { safetyRelevance, caseSafetyPresent, aggregateSafetyPresent, fullScreeningRequired,
+      exclusionCanBeFinalized, manualReviewRequired };
   }
 }
 
-// ============================================================================
 // FACTORY
 // ============================================================================
 

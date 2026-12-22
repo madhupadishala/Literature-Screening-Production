@@ -10,16 +10,20 @@ export async function GET(request: NextRequest) {
   try {
     const principal = await requirePermission(request, PERMISSIONS.CONFIG_VIEW);
 
-    configurationStoreService.seedDemoTenant();
+    const demo = principal.tenantKey === "demo-tenant" && principal.environment === "TRAINING" &&
+      !!principal.workspaceId && principal.workspaceId === process.env.CLINIXAI_DEMO_WORKSPACE_ID;
+    if (demo) configurationStoreService.seedDemoTenant();
+    const configuration = configurationStoreService.get(principal.tenantKey);
+    if (!configuration || (principal.tenantKey === "demo-tenant" && !demo)) {
+      return NextResponse.json({ success: false, error: "Tenant settings unavailable." }, { status: 503 });
+    }
     featureFlagsService.seedDefaults();
 
     return NextResponse.json({
       success: true,
 
-      configuration:
-        configurationStoreService.get(
-          principal.tenantKey,
-        ),
+      demo,
+      configuration,
 
       featureFlags:
         featureFlagsService.list(),

@@ -1,3 +1,4 @@
+import { getPostgresPool } from "@/lib/database/postgres";
 import { getAiProviderConfiguration } from "./ai-provider-config";
 import { getDatabaseReadiness } from "./database-readiness";
 import { getRuntimeConfig } from "./environment";
@@ -133,7 +134,38 @@ async function probeKnowledgeService(): Promise<HealthProbeOutput> {
   });
 }
 
-async function probeVectorService(): Promise<HealthProbeOutput> {
+export async function probeVectorService(): Promise<HealthProbeOutput> {
+  const tenant = process.env.KNOWLEDGE_TENANT_KEY?.trim();
+  const model = process.env.KNOWLEDGE_EMBEDDING_MODEL?.trim();
+  if (process.env.DATABASE_URL && tenant && model) {
+    try {
+      const { rows } = await getPostgresPool().query(
+        `SELECT vector_dims(c.embedding) AS dimensions,
+                (c.embedding <=> c.embedding) AS distance
+           FROM tenants t JOIN controlled_knowledge_repositories r ON r.tenant_id=t.id
+           JOIN knowledge_documents d ON d.controlled_repository_id=r.id AND d.tenant_id=t.id
+           JOIN knowledge_chunks c ON c.document_id=d.id AND c.tenant_id=t.id
+          WHERE t.tenant_key=$1 AND t.status='active'
+            AND r.repository_key='clinixai-literature-knowledge' AND r.lifecycle_status='active'
+            AND r.embedding_model=$2 AND c.embedding_model=r.embedding_model
+            AND c.embedding_dimensions=r.embedding_dimensions
+            AND vector_dims(c.embedding)=r.embedding_dimensions
+            AND d.governance_status='effective' AND d.production_eligible IS TRUE
+            AND d.document_key NOT LIKE 'CDS-%'
+            AND c.metadata->>'status'='Approved'
+            AND c.metadata->>'effectiveForProduction'='true'
+          LIMIT 1`, [tenant, model],
+      );
+      const row = rows[0];
+      if (row && Number.isFinite(row.distance) && Math.abs(row.distance) < 1e-5) {
+        return { status: "healthy", message: "Approved pgvector similarity check passed.",
+          details: { dimensions: row.dimensions } };
+      }
+      return { status: "degraded", message: "No usable approved pgvector sample." };
+    } catch {
+      return { status: "unhealthy", message: "PostgreSQL vector query failed." };
+    }
+  }
   const runtime = getRuntimeConfig();
   const healthUrl = process.env.VECTOR_HEALTH_URL?.trim();
 

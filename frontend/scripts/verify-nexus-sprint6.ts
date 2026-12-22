@@ -165,17 +165,5 @@ for (const route of [
   );
 }
 
-const page = readFileSync(
-  path.join(
-    process.cwd(),
-    "app/intake/[intakeId]/duplicate-review/duplicate-review-client.tsx",
-  ),
-  "utf8",
-);
-assert.equal(page.includes("Potential Matches"), true);
-assert.equal(page.includes("Final Relationship Decision"), true);
-assert.equal(page.includes("Follow-up"), true);
-assert.equal(page.includes("Duplicate"), true);
-assert.equal(page.includes("Not Match"), true);
 
 console.log("Nexus Sprint 6 duplicate and follow-up verification passed.");

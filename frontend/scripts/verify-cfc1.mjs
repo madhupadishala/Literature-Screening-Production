@@ -20,123 +20,15 @@ function assertCheck(name, condition, detail = "") {
   checks.push({ name, passed: Boolean(condition), detail });
 }
 
-const expectedFiles = [
-  "frontend/components/WorkspaceHeader.tsx",
-  "frontend/components/Navigation.tsx",
-  "frontend/app/api/context/current/route.ts",
-  "frontend/app/reports/page.tsx",
-  "frontend/app/workflow/page.tsx",
-  "frontend/app/workflow/[packageId]/page.tsx",
-  "frontend/app/hits/page.tsx",
-  "frontend/app/screening/page.tsx",
-  "frontend/lib/rbac/permissions.ts",
-  "frontend/lib/rbac/request-principal.ts",
-];
-
-for (const file of expectedFiles) {
-  assertCheck(`File exists: ${file}`, fs.existsSync(path.join(projectRoot, file)));
-}
-
-const navigation = read("frontend/components/Navigation.tsx");
+// Backend checks retained; retired UI layout checks intentionally removed.
 const contextRoute = read("frontend/app/api/context/current/route.ts");
 const permissions = read("frontend/lib/rbac/permissions.ts");
-const workflow = read("frontend/app/workflow/page.tsx");
-const workflowDetails = read("frontend/app/workflow/[packageId]/page.tsx");
-const screening = read("frontend/app/screening/page.tsx");
-const reports = read("frontend/app/reports/page.tsx");
 const requestPrincipal = read("frontend/lib/rbac/request-principal.ts");
-
-for (const label of [
-  "Dashboard",
-  "Literature Search",
-  "Workflow",
-  "Hits",
-  "Screening",
-  "Reports",
-  "Administration",
-]) {
-  assertCheck(`Navigation includes ${label}`, navigation.includes(`label: "${label}"`));
-}
-
-assertCheck(
-  "Navigation is permission-filtered",
-  navigation.includes("context.permissions.includes") &&
-    navigation.includes("visibleModules"),
-);
-assertCheck(
-  "Context API returns effective permissions",
-  contextRoute.includes("getEffectivePermissions") &&
-    contextRoute.includes("permissions:"),
-);
-assertCheck(
-  "Context API returns tenant display name",
-  contextRoute.includes("tenantDisplayName"),
-);
-assertCheck(
-  "Client-facing RBAC permissions are registered",
-  permissions.includes("nexus.dashboard.view") &&
-    permissions.includes("tenant.administration.view") &&
-    permissions.includes("system.health.view"),
-);
-assertCheck(
-  "Workflow uses authenticated tenant context",
-  workflow.includes("tenant_id: tenantKey") &&
-    !workflow.includes('tenant_id: "demo-tenant"'),
-);
-assertCheck(
-  "Broken downstream export action removed",
-  !screening.includes("/api/screening/export-intake"),
-);
-assertCheck(
-  "Reports placeholder replaced",
-  !reports.includes("Reports workspace will be connected here") &&
-    reports.includes("Literature Operational Reports"),
-);
-assertCheck(
-  "Package details show governed output terminology",
-  workflowDetails.includes("Approved Outcome Template") &&
-    !workflowDetails.includes("intake_input.json"),
-);
-assertCheck(
-  "Local bootstrap principal uses neutral naming",
-  requestPrincipal.includes("ALLOW_LOCAL_BOOTSTRAP_PRINCIPAL") &&
-    !requestPrincipal.includes("ClinixAI Investor Demonstration"),
-);
-
-const clientFacingFiles = [
-  "frontend/app/page.tsx",
-  "frontend/app/admin/page.tsx",
-  "frontend/app/hits/page.tsx",
-  "frontend/app/literature-search/page.tsx",
-  "frontend/app/reports/page.tsx",
-  "frontend/app/screening/page.tsx",
-  "frontend/app/workflow/page.tsx",
-  "frontend/app/workflow/[packageId]/page.tsx",
-  "frontend/components/Navigation.tsx",
-  "frontend/components/TopBar.tsx",
-  "frontend/components/TenantSwitcher.tsx",
-  "frontend/components/WorkspaceHeader.tsx",
-];
-
-const bannedPatterns = [
-  /Project:\s*Demo/i,
-  /User:\s*Madhu/i,
-  /Validated demonstration/i,
-  /Investor Demonstration/i,
-  /Demo Tenant/i,
-  /Novartis Workspace/i,
-  /demo-tenant/i,
-];
-
-for (const file of clientFacingFiles) {
-  const content = read(file);
-  for (const pattern of bannedPatterns) {
-    assertCheck(
-      `No client-facing placeholder ${pattern} in ${file}`,
-      !pattern.test(content),
-    );
-  }
-}
+assertCheck("Effective permissions enforced on server", contextRoute.includes("await resolveRequestPrincipal(request)") &&
+  requestPrincipal.includes("tenant.hasPermission(permission) && access.effectivePermissions.includes(permission)"));
+assertCheck("Context identifies tenant and workspace", ["tenantId: principal.tenantId", "tenantKey: principal.tenantKey", "workspaceName: workspace.displayName", "enabledModules"].every(field => contextRoute.includes(field)));
+assertCheck("RBAC permissions registered", ["literature.review.view", "literature.review.medical", "intake.qc"].every(key => permissions.includes(key)));
+assertCheck("Session required without bootstrap fallback", requestPrincipal.includes("await requireIdentitySession(request)") && !/ALLOW_LOCAL_BOOTSTRAP_PRINCIPAL|ClinixAI Investor Demonstration/.test(requestPrincipal));
 
 const failed = checks.filter((check) => !check.passed);
 for (const check of checks) {
@@ -147,8 +39,8 @@ for (const check of checks) {
 console.log("\n============================================================");
 console.log(
   failed.length === 0
-    ? "CFC-1 STATIC VERIFICATION PASSED"
-    : `CFC-1 STATIC VERIFICATION FAILED (${failed.length} check(s))`,
+    ? "CFC-1 BACKEND STATIC VERIFICATION PASSED"
+    : `CFC-1 BACKEND STATIC VERIFICATION FAILED (${failed.length} check(s))`,
 );
 console.log("============================================================");
 

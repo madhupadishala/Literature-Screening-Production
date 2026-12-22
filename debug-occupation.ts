@@ -14,4 +14,3 @@ for (const pattern of [
   console.log('Pattern:', pattern);
   console.log('Match:', match);
 }
-" 2>&1

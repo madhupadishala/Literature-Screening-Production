@@ -1,4 +1,9 @@
-import { readdir, readFile } from "fs/promises";
+import type { NextRequest } from "next/server";
+import { routeErrorResponse } from "@/lib/api/route-error";
+import { NEXUS_MODULES } from "@/lib/nexus/modules";
+import { PERMISSIONS } from "@/lib/rbac/permissions";
+import { requireWorkspaceModulePermission } from "@/lib/rbac/workspace-guard";
+import { evidencePackages, readPackageJson as readJson } from "@/lib/literature/workflow/package-inventory";
 import path from "path";
 import { NextResponse } from "next/server";
 import { buildWorkflowSummary } from "@/lib/literature/mockWorkflows";
@@ -12,21 +17,10 @@ import type {
 
 export const runtime = "nodejs";
 
-const TENANT_ID = "demo-tenant";
-
 type JsonObject = Record<string, unknown>;
 
 function isJsonObject(value: unknown): value is JsonObject {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-async function readJson(filePath: string): Promise<JsonObject> {
-  try {
-    const value: unknown = JSON.parse(await readFile(filePath, "utf8"));
-    return isJsonObject(value) ? value : {};
-  } catch {
-    return {};
-  }
 }
 
 function asText(value: unknown, fallback: string): string {
@@ -54,7 +48,7 @@ function seriousnessFor(value: unknown): SeriousnessCategory[] {
   if (value === "Death") return ["Death"];
   if (value === "Life-threatening") return ["Life-threatening"];
   if (value === "Serious") return ["Other medically important condition"];
-  return ["Non-serious"];
+  return value === "Non-serious" ? ["Non-serious"] : [];
 }
 
 function priorityFor(seriousness: SeriousnessCategory[]): WorkflowPriority {
@@ -62,19 +56,13 @@ function priorityFor(seriousness: SeriousnessCategory[]): WorkflowPriority {
     return "CRITICAL";
   }
 
-  if (!seriousness.includes("Non-serious")) return "HIGH";
+  if (seriousness.length && !seriousness.includes("Non-serious")) return "HIGH";
   return "MEDIUM";
 }
 
 async function buildWorkflowItem(
-  evidenceRoot: string,
-  packageId: string,
-): Promise<WorkflowItem | null> {
-  const packageRoot = path.join(evidenceRoot, packageId);
-  const metadata = await readJson(path.join(packageRoot, "metadata.json"));
-
-  if (Object.keys(metadata).length === 0) return null;
-
+  packageRoot: string, packageId: string, metadata: JsonObject,
+): Promise<WorkflowItem> {
   const workflowState = await readJson(path.join(packageRoot, "workflow_state.json"));
   const hitsOutput = await readJson(path.join(packageRoot, "hits_output.json"));
   const screeningOutput = await readJson(
@@ -118,33 +106,24 @@ async function buildWorkflowItem(
   };
 }
 
-export async function GET() {
-  const projectRoot = path.resolve(process.cwd(), "..");
-  const evidenceRoot = path.join(projectRoot, "evidence_store", TENANT_ID);
-  let packageIds: string[] = [];
-
+export async function GET(request: NextRequest) {
+  let principal;
   try {
-    const entries = await readdir(evidenceRoot, { withFileTypes: true });
-    packageIds = entries
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort();
-  } catch {
-    packageIds = [];
+    principal = await requireWorkspaceModulePermission(
+      request, NEXUS_MODULES.LITERATURE, PERMISSIONS.SEARCH_HISTORY_VIEW,
+    );
+  } catch (error) {
+    return routeErrorResponse(error);
   }
-
-  const items = (
-    await Promise.all(
-      packageIds.map((packageId) => buildWorkflowItem(evidenceRoot, packageId)),
-    )
-  ).filter((item): item is WorkflowItem => item !== null);
-  const summary = buildWorkflowSummary(items);
-
-  return NextResponse.json({
-    ok: true,
-    module: "literature-screening",
-    generatedAt: new Date().toISOString(),
-    summary,
-    items,
-  });
+  try {
+    const packages = await evidencePackages(principal);
+    const items = await Promise.all(packages.sort((a,b) => a.id.localeCompare(b.id))
+      .map(pkg => buildWorkflowItem(pkg.folder, pkg.id, pkg.metadata)));
+    return NextResponse.json({
+      ok: true, module: "literature-screening", generatedAt: new Date().toISOString(),
+      summary: buildWorkflowSummary(items), items,
+    });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Workflow inventory unavailable." }, { status: 503 });
+  }
 }

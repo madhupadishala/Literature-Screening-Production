@@ -48,4 +48,3 @@ for (const pattern of [
     break;
   }
 }
-" 2>&1

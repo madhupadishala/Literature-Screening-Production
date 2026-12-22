@@ -83,13 +83,7 @@
     "cleanup:sprint8:verify": "node --import tsx scripts/verify-cleanup-sprint8-signals.ts",
     "cleanup:sprint9:verify": "node --import tsx scripts/verify-cleanup-sprint9-aggregate.ts",
     "cleanup:sprint10:verify": "node --import tsx scripts/verify-cleanup-sprint10-pv-docs.ts",
-    "cleanup:sprint11:verify": "node --import tsx scripts/verify-cleanup-sprint11-product-design.ts",
-    "design:verify": "node --import tsx scripts/verify-product-design-guardian.ts",
-    "cleanup:sprint12:verify": "node --import tsx scripts/verify-cleanup-sprint12-literature-ux.ts",
-    "cleanup:sprint13:verify": "node --import tsx scripts/verify-cleanup-sprint13-intake-ux.ts",
-    "cleanup:sprint14:verify": "node --import tsx scripts/verify-cleanup-sprint14-case-processing-ux.ts",
     "submissions:icsr:verify": "node --import tsx scripts/verify-submissions-icsr-integration.ts",
-    "test:ui:cases": "node tests/ui/compact-cases.mjs",
     "test:auth:context": "node --test tests/auth/context-selection.test.mjs"
   },
   "dependencies": {
@@ -116,7 +110,6 @@
     "zod": "4.6.5"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
     "@types/pg": "^8.20.0",
@@ -125,8 +118,6 @@
     "dependency-cruiser": "^18.4.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.0",
-    "playwright": "^1.62.1",
-    "tailwindcss": "^4",
     "tsx": "^4.20.6",
     "typescript": "^5"
   }

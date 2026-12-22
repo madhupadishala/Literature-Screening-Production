@@ -22,17 +22,17 @@ function object(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function reason(value: string, label: string): string {
+function reason(value: string, label: string, minimum = 5): string {
   const normalized = value.trim();
-  if (normalized.length < 5) {
-    throw new Error(`${label} must contain at least 5 characters.`);
+  if (normalized.length < minimum) {
+    throw new Error(`${label} must contain at least ${minimum} characters.`);
   }
   return normalized;
 }
 
 async function loadCase(
   client: PoolClient,
-  tenantId: string,
+  principal: RequestPrincipal,
   caseId: string,
   forUpdate = false,
 ): Promise<Record<string, unknown>> {
@@ -48,9 +48,12 @@ async function loadCase(
          ON source.id = intake.source_id
         AND source.tenant_id = safety_case.tenant_id
       WHERE safety_case.tenant_id = $1 AND safety_case.id = $2
+        AND safety_case.workspace_id = $3 AND safety_case.environment = $4
+        AND intake.workspace_id = $3 AND intake.environment = $4
+        AND source.workspace_id = $3 AND source.environment = $4
       LIMIT 1
       ${forUpdate ? "FOR UPDATE OF safety_case" : ""}`,
-    [tenantId, caseId],
+    [principal.tenantId, caseId, principal.workspaceId, principal.environment],
   );
   if (!result.rows[0]) {
     throw new Error("Safety case was not found in the active tenant.");
@@ -259,7 +262,7 @@ export async function submitCaseForQc(input: {
     await client.query("BEGIN");
     const caseRow = await loadCase(
       client,
-      input.principal.tenantId,
+      input.principal,
       input.caseId,
       true,
     );
@@ -269,6 +272,9 @@ export async function submitCaseForQc(input: {
       )
     ) {
       throw new Error("Finalized/closed cases cannot be submitted for QC.");
+    }
+    if (["READY_FOR_QC", "QC_REVIEW", "QC_APPROVED", "MEDICAL_REVIEW"].includes(String(caseRow.case_status))) {
+      throw Object.assign(new Error("Review is already in progress."), { statusCode: 409 });
     }
     if (Number(caseRow.current_draft_revision) < 1) {
       throw new Error("A case draft is required before QC submission.");
@@ -387,6 +393,49 @@ export async function submitCaseForQc(input: {
   }
 }
 
+async function reviewActors(
+  client: PoolClient, tenantId: string, caseId: string, revision: number, cycle: number,
+) {
+  const result = await client.query<{
+    created_by: string | null; submitter: string; reviewer: string | null; medical: string | null;
+  }>(
+    `SELECT d.created_by, submission.actor_id AS submitter, qc.actor_id AS reviewer,
+            medical.actor_id AS medical
+       FROM safety_case_draft_versions d
+       JOIN safety_case_review_actions submission
+         ON submission.tenant_id = d.tenant_id AND submission.case_id = d.case_id
+        AND submission.review_cycle = $3
+        AND submission.review_type = 'QC' AND submission.action_type = 'SUBMIT'
+       LEFT JOIN safety_case_review_actions qc
+         ON qc.tenant_id = d.tenant_id AND qc.case_id = d.case_id
+        AND qc.draft_revision = d.revision AND qc.review_cycle = $3
+        AND qc.review_type = 'QC' AND qc.action_type = 'APPROVE'
+       LEFT JOIN safety_case_review_actions medical
+         ON medical.tenant_id = d.tenant_id AND medical.case_id = d.case_id
+        AND medical.draft_revision = d.revision AND medical.review_cycle = $3
+        AND medical.review_type = 'MEDICAL_REVIEW' AND medical.action_type = 'APPROVE'
+      WHERE d.tenant_id = $1 AND d.case_id = $2 AND d.revision = submission.draft_revision AND submission.draft_revision = $4`,
+    [tenantId, caseId, cycle, revision],
+  );
+  // Ambiguous or missing provenance must not authorize a decision.
+  return result.rows.length === 1 ? result.rows[0] : undefined;
+}
+
+function independent(actor: string | null, ...prior: (string | null)[]) {
+  return !!actor && prior.every(id => !!id && id !== actor);
+}
+
+async function requireIndependentReviewer(
+  client: PoolClient, principal: RequestPrincipal, caseId: string,
+  revision: number, cycle: number, medical: boolean,
+) {
+  const actors = await reviewActors(client, principal.tenantId, caseId, revision, cycle);
+  if (!actors || !independent(principal.userId, actors.created_by, actors.submitter,
+    ...(medical ? [actors.reviewer] : []))) {
+    throw Object.assign(new Error("Independent reviewer required."), { statusCode: 403 });
+  }
+}
+
 export async function recordQcAction(input: {
   principal: RequestPrincipal;
   caseId: string;
@@ -402,13 +451,13 @@ export async function recordQcAction(input: {
     await client.query("BEGIN");
     const caseRow = await loadCase(
       client,
-      input.principal.tenantId,
+      input.principal,
       input.caseId,
       true,
     );
     if (
       !["READY_FOR_QC", "QC_REVIEW"].includes(String(caseRow.case_status)) &&
-      input.action !== "COMMENT"
+      (input.action !== "COMMENT" || input.narrativeText)
     ) {
       throw new Error("Case is not currently available for QC decision.");
     }
@@ -420,6 +469,11 @@ export async function recordQcAction(input: {
       "QC",
     );
     if (cycle < 1) throw new Error("No active QC review cycle exists.");
+
+    if (input.action !== "COMMENT" || input.narrativeText) {
+      await requireIndependentReviewer(client, input.principal, input.caseId,
+        Number(caseRow.current_draft_revision), cycle, false);
+    }
 
     const narrative = await currentNarrative(
       client,
@@ -434,7 +488,7 @@ export async function recordQcAction(input: {
           caseId: input.caseId,
           stage: "QC",
           narrativeText: input.narrativeText,
-          changeReason: comments,
+          changeReason: reason(comments, "Narrative change reason", 10),
           sourceRevision: Number(caseRow.current_draft_revision),
         })
       : narrative?.narrative_version ?? null;
@@ -604,13 +658,13 @@ export async function recordMedicalReviewAction(input: {
     await client.query("BEGIN");
     const caseRow = await loadCase(
       client,
-      input.principal.tenantId,
+      input.principal,
       input.caseId,
       true,
     );
     if (
       !["QC_APPROVED", "MEDICAL_REVIEW"].includes(String(caseRow.case_status)) &&
-      input.action !== "COMMENT"
+      (input.action !== "COMMENT" || input.narrativeText)
     ) {
       throw new Error("Case is not currently available for Medical Review decision.");
     }
@@ -622,6 +676,10 @@ export async function recordMedicalReviewAction(input: {
       "QC",
     );
     if (cycle < 1) throw new Error("No approved QC review cycle exists.");
+
+    if (caseRow.medical_review_approved_at && (input.action !== "COMMENT" || input.narrativeText)) {
+      throw Object.assign(new Error("Medical review is already approved."), { statusCode: 409 });
+    }
 
     const latestQcApproval = await client.query<{ draft_revision: number }>(
       `SELECT draft_revision
@@ -643,6 +701,11 @@ export async function recordMedicalReviewAction(input: {
       );
     }
 
+    if (input.action !== "COMMENT" || input.narrativeText) {
+      await requireIndependentReviewer(client, input.principal, input.caseId,
+        Number(caseRow.current_draft_revision), cycle, true);
+    }
+
     const narrative = await currentNarrative(
       client,
       input.principal.tenantId,
@@ -656,7 +719,7 @@ export async function recordMedicalReviewAction(input: {
           caseId: input.caseId,
           stage: "MEDICAL_REVIEW",
           narrativeText: input.narrativeText,
-          changeReason: comments,
+          changeReason: reason(comments, "Narrative change reason", 10),
           sourceRevision: Number(caseRow.current_draft_revision),
         })
       : narrative?.narrative_version ?? null;
@@ -678,9 +741,10 @@ export async function recordMedicalReviewAction(input: {
       comments,
     });
 
-    let nextStatus = "MEDICAL_REVIEW";
+    let nextStatus = String(caseRow.case_status);
 
     if (input.action === "APPROVE") {
+      nextStatus = "MEDICAL_REVIEW";
       await client.query(
         `UPDATE safety_cases
             SET case_status = 'MEDICAL_REVIEW',
@@ -820,6 +884,7 @@ export async function resolveCaseQuery(input: {
   const client = await getPostgresPool().connect();
   try {
     await client.query("BEGIN");
+    await loadCase(client, input.principal, input.caseId, true);
     const result = await client.query<Record<string, unknown>>(
       `SELECT * FROM safety_case_queries
         WHERE tenant_id = $1 AND case_id = $2 AND id = $3
@@ -877,7 +942,7 @@ export async function resolveCaseQuery(input: {
 
 async function finalizationContext(
   client: PoolClient,
-  tenantId: string,
+  principal: RequestPrincipal,
   caseId: string,
 ): Promise<{
   caseRow: Record<string, unknown>;
@@ -889,40 +954,20 @@ async function finalizationContext(
   medicalReviewApproved: boolean;
   reviewCycle: number;
 }> {
-  const caseRow = await loadCase(client, tenantId, caseId, true);
+  const tenantId = principal.tenantId;
+  const caseRow = await loadCase(client, principal, caseId, true);
   const revision = Number(caseRow.current_draft_revision);
   const draft = await latestDraft(client, tenantId, caseId, revision);
   const assessments = await latestAssessments(client, tenantId, caseId);
   const narrative = await currentNarrative(client, tenantId, caseId);
   const cycle = await reviewCycle(client, tenantId, caseId, "QC");
 
-  const [queries, qc, medical] = await Promise.all([
-    client.query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count FROM safety_case_queries
-        WHERE tenant_id = $1 AND case_id = $2 AND status = 'OPEN'`,
-      [tenantId, caseId],
-    ),
-    client.query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count
-         FROM safety_case_review_actions
-        WHERE tenant_id = $1 AND case_id = $2
-          AND review_type = 'QC'
-          AND review_cycle = $3
-          AND action_type = 'APPROVE'
-          AND draft_revision = $4`,
-      [tenantId, caseId, cycle, revision],
-    ),
-    client.query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count
-         FROM safety_case_review_actions
-        WHERE tenant_id = $1 AND case_id = $2
-          AND review_type = 'MEDICAL_REVIEW'
-          AND review_cycle = $3
-          AND action_type = 'APPROVE'
-          AND draft_revision = $4`,
-      [tenantId, caseId, cycle, revision],
-    ),
-  ]);
+  const queries = await client.query<{ count: string }>(
+    `SELECT COUNT(*)::text AS count FROM safety_case_queries
+      WHERE tenant_id = $1 AND case_id = $2 AND status = 'OPEN'`,
+    [tenantId, caseId],
+  );
+  const actors = await reviewActors(client, tenantId, caseId, revision, cycle);
 
   return {
     caseRow,
@@ -930,10 +975,36 @@ async function finalizationContext(
     assessments,
     narrative,
     openQueryCount: Number(queries.rows[0]?.count ?? 0),
-    qcApproved: Number(qc.rows[0]?.count ?? 0) > 0,
-    medicalReviewApproved: Number(medical.rows[0]?.count ?? 0) > 0,
+    qcApproved: !!actors && independent(actors.reviewer, actors.created_by, actors.submitter),
+    medicalReviewApproved: caseRow.case_status === "MEDICAL_REVIEW" &&
+      !!caseRow.medical_review_approved_at && !!actors &&
+      independent(actors.medical, actors.created_by, actors.submitter, actors.reviewer),
     reviewCycle: cycle,
   };
+}
+
+function evaluateContext(context: Awaited<ReturnType<typeof finalizationContext>>) {
+  return evaluateCaseFinalization({
+    draft: context.draft,
+    assessments: context.assessments.map((item) => ({
+      productKey: item.product_key,
+      eventKey: item.event_key,
+      assessmentType: item.assessment_type,
+      result: item.result,
+    })),
+    narrative: context.narrative
+      ? {
+          narrativeVersion: Number(context.narrative.narrative_version),
+          narrativeStage: String(context.narrative.narrative_stage),
+          narrativeText: String(context.narrative.narrative_text),
+        }
+      : null,
+    review: {
+      qcApproved: context.qcApproved,
+      medicalReviewApproved: context.medicalReviewApproved,
+      openQueryCount: context.openQueryCount,
+    },
+  });
 }
 
 export async function previewCaseFinalization(input: {
@@ -947,31 +1018,11 @@ export async function previewCaseFinalization(input: {
   try {
     const context = await finalizationContext(
       client,
-      input.principal.tenantId,
+      input.principal,
       input.caseId,
     );
 
-    return evaluateCaseFinalization({
-      draft: context.draft,
-      assessments: context.assessments.map((item) => ({
-        productKey: item.product_key,
-        eventKey: item.event_key,
-        assessmentType: item.assessment_type,
-        result: item.result,
-      })),
-      narrative: context.narrative
-        ? {
-            narrativeVersion: Number(context.narrative.narrative_version),
-            narrativeStage: String(context.narrative.narrative_stage),
-            narrativeText: String(context.narrative.narrative_text),
-          }
-        : null,
-      review: {
-        qcApproved: context.qcApproved,
-        medicalReviewApproved: context.medicalReviewApproved,
-        openQueryCount: context.openQueryCount,
-      },
-    });
+    return evaluateContext(context);
   } finally {
     client.release();
   }
@@ -990,31 +1041,11 @@ export async function runCaseFinalizationCheck(input: {
     await client.query("BEGIN");
     const context = await finalizationContext(
       client,
-      input.principal.tenantId,
+      input.principal,
       input.caseId,
     );
 
-    const evaluation = evaluateCaseFinalization({
-      draft: context.draft,
-      assessments: context.assessments.map((item) => ({
-        productKey: item.product_key,
-        eventKey: item.event_key,
-        assessmentType: item.assessment_type,
-        result: item.result,
-      })),
-      narrative: context.narrative
-        ? {
-            narrativeVersion: Number(context.narrative.narrative_version),
-            narrativeStage: String(context.narrative.narrative_stage),
-            narrativeText: String(context.narrative.narrative_text),
-          }
-        : null,
-      review: {
-        qcApproved: context.qcApproved,
-        medicalReviewApproved: context.medicalReviewApproved,
-        openQueryCount: context.openQueryCount,
-      },
-    });
+    const evaluation = evaluateContext(context);
 
     const version = await client.query<{ next_version: number }>(
       `SELECT COALESCE(MAX(check_version), 0) + 1 AS next_version
@@ -1082,14 +1113,14 @@ export async function finalizeSafetyCase(input: {
     checks: Array<{ key: string; passed: boolean; message: string }>;
   };
 }> {
-  const finalReason = reason(input.reason, "Finalization reason");
+  const finalReason = reason(input.reason, "Finalization reason", 10);
   const client = await getPostgresPool().connect();
 
   try {
     await client.query("BEGIN");
     const context = await finalizationContext(
       client,
-      input.principal.tenantId,
+      input.principal,
       input.caseId,
     );
 
@@ -1101,27 +1132,7 @@ export async function finalizeSafetyCase(input: {
       throw new Error("This case is already finalized or closed.");
     }
 
-    const evaluation = evaluateCaseFinalization({
-      draft: context.draft,
-      assessments: context.assessments.map((item) => ({
-        productKey: item.product_key,
-        eventKey: item.event_key,
-        assessmentType: item.assessment_type,
-        result: item.result,
-      })),
-      narrative: context.narrative
-        ? {
-            narrativeVersion: Number(context.narrative.narrative_version),
-            narrativeStage: String(context.narrative.narrative_stage),
-            narrativeText: String(context.narrative.narrative_text),
-          }
-        : null,
-      review: {
-        qcApproved: context.qcApproved,
-        medicalReviewApproved: context.medicalReviewApproved,
-        openQueryCount: context.openQueryCount,
-      },
-    });
+    const evaluation = evaluateContext(context);
 
     const checkVersionResult = await client.query<{ next_version: number }>(
       `SELECT COALESCE(MAX(check_version), 0) + 1 AS next_version

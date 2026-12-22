@@ -143,6 +143,9 @@ function reason(value: string, label: string): string {
 }
 
 function assertEditable(caseStatus: string): void {
+  if (["READY_FOR_QC", "QC_REVIEW", "QC_APPROVED", "MEDICAL_REVIEW"].includes(caseStatus)) {
+    throw Object.assign(new Error("Return the case before editing it."), { statusCode: 409 });
+  }
   if (
     ["FINAL", "FINALIZED", "SUBMITTED", "CLOSED", "VOID"].includes(caseStatus)
   ) {
@@ -244,7 +247,7 @@ function validateDraft(draft: CaseDraftPayload): CaseDraftPayload {
 
 async function loadCaseBase(
   client: PoolClient,
-  tenantId: string,
+  principal: RequestPrincipal,
   caseId: string,
   forUpdate = false,
 ): Promise<Record<string, unknown>> {
@@ -263,9 +266,12 @@ async function loadCaseBase(
         AND source.tenant_id = safety_case.tenant_id
       WHERE safety_case.tenant_id = $1
         AND safety_case.id = $2
+        AND safety_case.workspace_id = $3 AND safety_case.environment = $4
+        AND intake.workspace_id = $3 AND intake.environment = $4
+        AND source.workspace_id = $3 AND source.environment = $4
       LIMIT 1
       ${forUpdate ? "FOR UPDATE OF safety_case" : ""}`,
-    [tenantId, caseId],
+    [principal.tenantId, caseId, principal.workspaceId, principal.environment],
   );
   if (!result.rows[0]) {
     throw new Error("Safety case was not found in the active tenant.");
@@ -460,7 +466,7 @@ export async function ensureInitialDraft(
 ): Promise<void> {
   const caseRow = await loadCaseBase(
     client,
-    principal.tenantId,
+    principal,
     caseId,
     true,
   );
@@ -673,7 +679,7 @@ export async function getCaseWorkspace(input: {
 
     const caseRow = await loadCaseBase(
       client,
-      input.principal.tenantId,
+      input.principal,
       caseId,
     );
     const currentRevision = Number(caseRow.current_draft_revision);
@@ -854,7 +860,7 @@ export async function saveCaseDraft(input: {
     await ensureInitialDraft(client, input.principal, caseId);
     const caseRow = await loadCaseBase(
       client,
-      input.principal.tenantId,
+      input.principal,
       caseId,
       true,
     );
@@ -978,7 +984,7 @@ export async function assignCase(input: {
     await client.query("BEGIN");
     const caseRow = await loadCaseBase(
       client,
-      input.principal.tenantId,
+      input.principal,
       caseId,
       true,
     );
@@ -1076,7 +1082,7 @@ export async function saveCaseAssessment(input: {
     await ensureInitialDraft(client, input.principal, caseId);
     const caseRow = await loadCaseBase(
       client,
-      input.principal.tenantId,
+      input.principal,
       caseId,
       true,
     );
@@ -1198,7 +1204,7 @@ export async function saveNarrativeVersion(input: {
     await ensureInitialDraft(client, input.principal, caseId);
     const caseRow = await loadCaseBase(
       client,
-      input.principal.tenantId,
+      input.principal,
       caseId,
       true,
     );
@@ -1295,6 +1301,8 @@ export async function reviewCaseAssistSuggestion(input: {
   const client = await getPostgresPool().connect();
   try {
     await client.query("BEGIN");
+    const caseRow = await loadCaseBase(client, input.principal, input.caseId, true);
+    assertEditable(String(caseRow.case_status));
     const result = await client.query<Record<string, unknown>>(
       `SELECT *
          FROM safety_case_assist_suggestions

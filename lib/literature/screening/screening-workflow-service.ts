@@ -112,7 +112,7 @@ export class ScreeningWorkflowService {
 
   constructor(config: ScreeningWorkflowConfig) {
     this.config = config;
-    this.ag10Translation = config.ag10Translation || createAG10TranslationAdapter();
+    this.ag10Translation = config.ag10Translation || createAG10TranslationAdapter(config.tenantId);
     this.ag17Safety = config.ag17Safety || createAG17SafetyAdapter();
     this.ag08COI = config.ag08COI || createAG08COIAdapter();
   }
@@ -271,9 +271,11 @@ export class ScreeningWorkflowService {
           // Fallback to NLLB
           try {
             translationResult = await this.config.nllbTranslator.translate(article.abstract, 'en', article.language as any);
+            if (translationResult.translationStatus !== 'SUCCESS') throw new Error("Manual translation required");
             textForScreening = translationResult.translatedText;
             if (article.full_text) {
               const fullTextTrans = await this.config.nllbTranslator.translate(article.full_text, 'en', article.language as any);
+              if (fullTextTrans.translationStatus !== 'SUCCESS') throw new Error("Manual full-text translation required");
               fullTextForScreening = fullTextTrans.translatedText;
             }
             executionPath.push({
@@ -366,8 +368,8 @@ export class ScreeningWorkflowService {
             congenitalAnomaly: false,
             medicallySignificant: screeningResult.output.special_situations?.some(s => s.toLowerCase().includes('medical')) || false,
           } : undefined,
-          humanPopulation: 'PRESENT' as const,
-          identifiablePatient: 'PRESENT' as const,
+          humanPopulation: 'UNKNOWN' as const,
+          identifiablePatient: 'UNKNOWN' as const,
           adverseEventOrReaction: screeningResult.output.adverse_events && screeningResult.output.adverse_events.length > 0 ? 'PRESENT' as const : 'ABSENT' as const,
           specialSituations: screeningResult.output.special_situations || [],
           aggregateSafetyEvidence: [],
@@ -394,13 +396,7 @@ export class ScreeningWorkflowService {
           status: 'FAILED',
           details: String(err)
         });
-        // Continue with fallback
-        ag17Result = {
-          safetyRelevance: 'CASE_SAFETY',
-          fullScreeningRequired: true,
-          manualReviewRequired: screeningResult.output.seriousness_flag || false,
-          seriousness: screeningResult.output.seriousness_flag ? { manualReviewRequired: true, criteriaMet: ['SCREENING_FLAG'] } : undefined,
-        };
+        ag17Result = { safetyRelevance: 'UNRESOLVED', manualReviewRequired: true };
       }
 
       // ========================================================================
@@ -431,16 +427,7 @@ export class ScreeningWorkflowService {
           status: 'FAILED',
           details: String(err)
         });
-        // Continue with fallback
-        ag08Result = {
-          eventCountries: [{
-            eventId: 'event-1',
-            countryCode: null,
-            status: 'unknown',
-            reviewRequired: false,
-            evidence: [],
-          }],
-        };
+        ag08Result = undefined;
       }
 
       // ========================================================================
@@ -480,7 +467,9 @@ export class ScreeningWorkflowService {
       // ========================================================================
       // STEP 6: DETERMINE HUMAN REVIEW STATUS (with AG17)
       // ========================================================================
-      const humanReviewStatus = this.determineHumanReviewStatus(screeningResult.output, ag17Result?.manualReviewRequired);
+      const humanReviewStatus = this.determineHumanReviewStatus(screeningResult.output,
+        errors.length > 0 || ag17Result?.manualReviewRequired || !ag08Result?.eventCountries?.length ||
+        ag08Result.eventCountries.some((event: {reviewRequired: boolean}) => event.reviewRequired));
 
       // ========================================================================
       // STEP 7: GxP AUDIT COMMIT (Merkle chain)

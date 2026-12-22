@@ -1,45 +1,38 @@
+import type { NextRequest } from "next/server";
+import { routeErrorResponse } from "@/lib/api/route-error";
+import { NEXUS_MODULES } from "@/lib/nexus/modules";
+import { PERMISSIONS } from "@/lib/rbac/permissions";
+import { requireWorkspaceModulePermission } from "@/lib/rbac/workspace-guard";
+import { scopedPackages, readPackageJson as readJson } from "@/lib/literature/workflow/package-inventory";
 import { NextResponse } from "next/server";
-import fs from "fs/promises";
+
 import path from "path";
 
 // Adjust this base path to point to your data packages directory
 const PACKAGES_DIR = path.join(process.cwd(), "..", "data", "packages");
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  let principal;
   try {
-    try {
-      await fs.access(PACKAGES_DIR);
-    } catch {
-      return NextResponse.json({ success: true, packages: [] });
-    }
-
-    const dirEntries = await fs.readdir(PACKAGES_DIR, { withFileTypes: true });
-    const packageDirs = dirEntries.filter((entry) => entry.isDirectory());
-
+    principal = await requireWorkspaceModulePermission(
+      request, NEXUS_MODULES.LITERATURE, PERMISSIONS.SEARCH_HISTORY_VIEW,
+    );
+  } catch (error) {
+    return routeErrorResponse(error);
+  }
+  try {
+    const packages = await scopedPackages(PACKAGES_DIR, principal);
     const packagesSummaryList = await Promise.all(
-      packageDirs.map(async (dir) => {
-        const packageId = dir.name;
-        const packagePath = path.join(PACKAGES_DIR, packageId);
-
-        async function readJsonSafely(fileName: string) {
-          try {
-            const content = await fs.readFile(path.join(packagePath, fileName), "utf-8");
-            return JSON.parse(content);
-          } catch {
-            return null;
-          }
-        }
-
-        const [workflowState, metadata, hitsOutput] = await Promise.all([
-          readJsonSafely("workflow_state.json"),
-          readJsonSafely("metadata.json"),
-          readJsonSafely("hits_output.json"),
+      packages.map(async ({ id: packageId, folder, metadata }) => {
+        const [workflowState, hitsOutput] = await Promise.all([
+          readJson(path.join(folder, "workflow_state.json")),
+          readJson(path.join(folder, "hits_output.json")),
         ]);
-
+        const hits = Array.isArray(hitsOutput.hits) ? hitsOutput.hits : [];
         const status = workflowState?.status || workflowState?.state || "NEW";
-        const updatedAt = workflowState?.updated_at || workflowState?.updatedAt || new Date().toISOString();
-        const tenantId = metadata?.tenant_id || "default-tenant";
-        const title = metadata?.title || hitsOutput?.hits?.[0]?.title || undefined;
+        const updatedAt = String(workflowState.updated_at || workflowState.updatedAt || new Date(0).toISOString());
+        const tenantId = metadata.tenant_id;
+        const title = metadata?.title || hits[0]?.title || undefined;
         const pmid = metadata?.pmid || hitsOutput?.pmid || undefined;
         const hitsCount = hitsOutput?.hits_count ?? (Array.isArray(hitsOutput?.hits) ? hitsOutput.hits.length : 0);
 
@@ -63,15 +56,7 @@ export async function GET() {
       success: true,
       packages: packagesSummaryList,
     });
-  } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Failed to compile package inventory.";
-
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({ success: false, error: "Package inventory unavailable." }, { status: 503 });
   }
 }

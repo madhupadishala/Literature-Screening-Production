@@ -98,6 +98,8 @@ class KnowledgeRouter:
             }
             context_pack.citations.append(citation)
 
+            if rule["knowledge_type"] == "literature_reference":
+                continue  # Citation only, never an executable rule.
             if rule["knowledge_type"] == "tenant_override":
                 context_pack.client_rules.append(rule)
             else:

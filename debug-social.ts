@@ -24,7 +24,6 @@ if (packYearMatch) {
 }
 
 // Alcohol - fixed patterns
-const text = "Patient is a former smoker with 20 pack-year history, quit 5 years ago. Occasional alcohol use. Works as a construction worker.";
 let alcohol: 'NONE' | 'OCCASIONAL' | 'MODERATE' | 'HEAVY' | 'UNKNOWN' = 'UNKNOWN';
 if (/\b(heavy\s+drinker|alcohol\s+abuse|alcoholic|heavy\s+alcohol)\b/gi.test(text)) alcohol = 'HEAVY';
 else if (/\b(moderate\s+drinker|social\s+drinker)\b/gi.test(text) || /\b(moderate\s+alcohol)\b/gi.test(text)) alcohol = 'MODERATE';
@@ -50,4 +49,3 @@ for (const pattern of [
     break;
   }
 }
-" 2>&1

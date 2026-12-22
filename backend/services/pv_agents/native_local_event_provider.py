@@ -11,8 +11,8 @@ def create_local_event_provider():
         parsed.hostname not in ("ollama","localhost","127.0.0.1") or
         parsed.username or parsed.password or parsed.query or parsed.fragment):
         raise RuntimeError("AG02 approved colocated model is required")
-    namespace=("Agentic_AI.AG02_Adverse_Event_MedDRA.src.branches."
-               "feat__event-extraction-agent.backend.agents.event_runtime")
+    namespace=("Agentic_AI.AG02_Adverse_Event_MedDRA.src.canonical."
+               "backend.agents.event_runtime")
     provider_type=import_module(namespace+".providers").LangChainProvider
     # Ollama-compatible key is a local placeholder, never a remote token.
     return provider_type(model=model,api_key="local-staging-only",base_url=url)

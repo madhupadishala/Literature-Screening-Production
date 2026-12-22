@@ -42,9 +42,10 @@
     },
     {
       "id": "AG07",
-      "implementation_status": "source_missing",
+      "implementation_status": "source_present_not_runtime_verified",
       "nexus_live_connection": "unverified",
-      "old_paths_retired": false
+      "old_paths_retired": false,
+      "canonical_source": "Agentic_AI/AG07_Laboratory_Data_Extraction/src/canonical/engine.py"
     },
     {
       "id": "AG08",
@@ -96,9 +97,10 @@
     },
     {
       "id": "AG16",
-      "implementation_status": "source_missing",
+      "implementation_status": "source_present_not_runtime_verified",
       "nexus_live_connection": "unverified",
-      "old_paths_retired": false
+      "old_paths_retired": false,
+      "canonical_source": "Agentic_AI/AG16_AESI_Special_Situations/src/canonical/engine.py"
     },
     {
       "id": "AG17",
@@ -150,9 +152,10 @@
     },
     {
       "id": "AG25",
-      "implementation_status": "source_missing",
+      "implementation_status": "source_present_not_runtime_verified",
       "nexus_live_connection": "unverified",
-      "old_paths_retired": false
+      "old_paths_retired": false,
+      "canonical_source": "Agentic_AI/AG25_ICSR_Validity/src/canonical/engine.py"
     },
     {
       "id": "AG26",
@@ -162,9 +165,10 @@
     },
     {
       "id": "AG27",
-      "implementation_status": "source_missing",
+      "implementation_status": "source_present_not_runtime_verified",
       "nexus_live_connection": "unverified",
-      "old_paths_retired": false
+      "old_paths_retired": false,
+      "canonical_source": "Agentic_AI/AG27_Patient_Aggregate_Relevance/src/canonical/engine.py"
     }
   ],
   "migration_sequence": [

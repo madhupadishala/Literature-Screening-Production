@@ -95,7 +95,7 @@ export interface CausalityPair {
   route: 'auto' | 'hitl';
   confidence: 'high' | 'medium' | 'low';
   review_reasons?: string;
-  missing_data?: { contains: string };
+  missing_data?: string;
   reporter_disagreement?: boolean;
 }
 

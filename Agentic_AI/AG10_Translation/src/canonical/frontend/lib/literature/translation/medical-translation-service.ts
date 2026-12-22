@@ -27,16 +27,16 @@ class MedicalTranslationService {
 
     const targetLanguage = request.targetLanguage ?? "en";
 
+    if (!request.sourceLanguage || detected.language !== targetLanguage) {
+      throw new Error("AG10 requires an approved cross-language provider or human translation");
+    }
     const result: MedicalTranslationResult = {
       tenantId: request.tenantId,
       id: createTranslationId(),
       sourceLanguage: detected.language,
       targetLanguage,
       originalText: request.sourceText,
-      translatedText:
-        detected.language === targetLanguage
-          ? request.sourceText
-          : `[Mock medical translation ${detected.language} → ${targetLanguage}] ${request.sourceText}`,
+      translatedText: request.sourceText,
       preservedTerms: request.preserveTerms ?? [],
       confidence: detected.confidence,
       translatedAt: new Date().toISOString(),

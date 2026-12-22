@@ -1,14 +1,17 @@
+import { PERMISSIONS } from "@/lib/rbac/permissions";
+import { demoAccess } from "@/lib/api/demo-access";
 import { NextRequest, NextResponse } from "next/server";
 
 import { enterpriseEventBus } from "@/lib/notifications/event-bus";
 import { notificationStore } from "@/lib/notifications/notification-store";
 
 export async function GET(request: NextRequest) {
+  const principal = await demoAccess(request, PERMISSIONS.PACKAGE_VIEW);
+  if (principal instanceof Response) return principal;
   try {
-    const tenantId =
-      request.nextUrl.searchParams.get("tenantId") ?? "demo-tenant";
+    const tenantId = principal.tenantKey;
 
-    const userId = request.nextUrl.searchParams.get("userId") ?? undefined;
+    const userId = principal.userId;
 
     enterpriseEventBus.seedDemoEvents(tenantId);
 
@@ -17,6 +20,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      demo: true,
       data: {
         notifications,
         unreadCount,

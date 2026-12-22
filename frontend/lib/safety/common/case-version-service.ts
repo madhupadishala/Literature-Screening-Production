@@ -56,9 +56,9 @@ export async function createSafetyCaseVersionInTransaction(input: {
     `SELECT id, case_key, intake_record_id, current_version
        FROM safety_cases
       WHERE tenant_id = $1
-        AND id = $2
+        AND id = $2 AND workspace_id = $3 AND environment = $4
       FOR UPDATE`,
-    [input.principal.tenantId, caseId],
+    [input.principal.tenantId, caseId, input.principal.workspaceId, input.principal.environment],
   );
 
   const safetyCase = selected.rows[0];

@@ -1,6 +1,7 @@
+import { compileSource } from './compile-source.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {registerHooks,stripTypeScriptTypes} from 'node:module';
+import {registerHooks} from 'node:module';
 import {readFileSync,existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const root=new URL('../../',import.meta.url);
@@ -14,7 +15,7 @@ registerHooks({resolve(s,c,next){
  if(s.startsWith('@/'))return {url:new URL(s.slice(2)+'.ts',root).href,shortCircuit:true};
  if(s.startsWith('.')&&c.parentURL?.endsWith('.ts')){const u=new URL(s+'.ts',c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true};}
  return next(s,c);
-},load(u,c,next){if(new URL(u).pathname.endsWith('.ts'))return {format:'module',source:stripTypeScriptTypes(readFileSync(fileURLToPath(u),'utf8'),{mode:'transform'}),shortCircuit:true};return next(u,c);}});
+},load(u,c,next){if(new URL(u).pathname.endsWith('.ts'))return {format:'module',source:compileSource(u),shortCircuit:true};return next(u,c);}});
 const route=await import(new URL('app/api/platform/ai/vector/route.ts',root));
 const request=body=>new Request('http://localhost/api/platform/ai/vector',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
 const principal=(tenantId,workspaceId,environment='UAT',upload=true)=>({tenantId,workspaceId,environment,hasPermission:()=>upload});

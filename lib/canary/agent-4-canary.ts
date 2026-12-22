@@ -11,7 +11,7 @@
 import { createScreeningAgent } from '../agents/agent-4-screening';
 import { createLocalOnlyRouter } from '../infrastructure/hybrid-inference-router';
 import { AuditLedgerService } from '../audit/audit-ledger-service';
-import { ZDRStore } from '../infrastructure/redis-zdr-store';
+import { createZDRStore } from '../infrastructure/redis-zdr-store';
 
 // ============================================================================
 // TYPES
@@ -132,17 +132,24 @@ export class Agent4Canary {
     };
 
     // Initialize agent with local-only router for fast canary runs
-    const router = createLocalOnlyRouter();
+    const required = (key: string): string => {
+      const value = process.env[key];
+      if (!value?.trim()) throw new Error(`Canary requires ${key}`);
+      return value;
+    };
+    const endpoint = new URL(required("CANARY_LOCAL_ENDPOINT"));
+    if (endpoint.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(endpoint.hostname)
+        || endpoint.username || endpoint.password) throw new Error("Local canary endpoint required");
+    const router = createLocalOnlyRouter(endpoint.href, required("CANARY_LOCAL_MODEL_ID"),
+      required("CANARY_LOCAL_MODEL_HASH"), required("CANARY_GRAMMAR"));
     const auditLedger = new AuditLedgerService({
-      host: process.env.POSTGRES_HOST || 'localhost',
-      port: parseInt(process.env.POSTGRES_PORT || '5432'),
-      database: process.env.POSTGRES_DB || 'nexus',
-      user: process.env.POSTGRES_USER || 'postgres',
-      password: process.env.POSTGRES_PASSWORD || 'postgres',
-    });
-    const zdrStore = new ZDRStore({
-      url: process.env.REDIS_URL || 'redis://localhost:6379',
-    });
+      host: required("POSTGRES_HOST"),
+      port: Number(process.env.POSTGRES_PORT || "5432"),
+      database: required("POSTGRES_DB"),
+      user: required("POSTGRES_USER"),
+      password: required("POSTGRES_PASSWORD"),
+    }, "canary-tenant");
+    const zdrStore = createZDRStore("canary-tenant", { url: required("REDIS_URL") });
 
     this.agent = createScreeningAgent({
       tenant_id: 'canary-tenant',

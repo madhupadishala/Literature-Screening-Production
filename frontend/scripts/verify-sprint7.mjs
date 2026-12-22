@@ -16,8 +16,6 @@ const pool = new Pool({
 
 const requiredFiles = [
   "database/migrations/004_adhoc_search_tenant_configuration.sql",
-  "app/literature-search/page.tsx",
-  "app/admin/configuration/page.tsx",
   "app/api/literature/adhoc-search/route.ts",
   "app/api/literature/adhoc-search/evidence/route.ts",
   "app/api/admin/configuration/route.ts",

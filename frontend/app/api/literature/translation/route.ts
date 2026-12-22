@@ -79,6 +79,13 @@ export async function POST(request: NextRequest): Promise<Response> {
       );
     }
 
+    if (!body.sourceLanguage || body.sourceLanguage === "unknown" ||
+        body.sourceLanguage !== (body.targetLanguage ?? "en")) {
+      return Response.json(
+        { error: "Translation provider unavailable", reviewRequired: true },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     const result = medicalTranslationService.translate({
       tenantId: principal.tenantId,
       sourceText,

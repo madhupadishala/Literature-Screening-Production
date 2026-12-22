@@ -5,7 +5,7 @@
  * Provides: event country determination from text segments.
  */
 
-import { createHash } from 'crypto';
+
 
 // ============================================================================
 // TYPES (matching AG08's COI agent types)
@@ -68,17 +68,7 @@ export interface COIResult {
 // ============================================================================
 
 export class AG08COIAdapter {
-  private coiAgent: any;
-  private initialized = false;
-
-  private async ensureInitialized(): Promise<void> {
-    if (this.initialized) return;
-
-    // Don't actually load AG08 at compile time - it has external dependencies
-    // that aren't in this project. Use runtime dynamic import with fallback.
-    this.coiAgent = null;
-    this.initialized = true;
-  }
+  constructor(private readonly run?: (segments: COISegment[], pmid?: string) => Promise<COIResult>) {}
 
   /**
    * Determine event countries from article text
@@ -106,24 +96,9 @@ export class AG08COIAdapter {
     warnings: string[];
     sourceSha256: string;
   }> {
-    await this.ensureInitialized();
-
-    // Build segments from article
+    if (!this.run) throw new Error("AG08 country provider unavailable");
     const segments = this.buildSegments(articleTitle, articleAbstract, articleFullText);
-
-    if (!this.coiAgent || !this.coiAgent.runCOI) {
-      return this.fallbackDetermineCountries(segments, pmid);
-    }
-
-    try {
-      // Need a mock AI provider for the AG08 agent
-      const mockProvider = this.createMockProvider();
-      const result = await this.coiAgent.runCOI(segments, mockProvider, `coi-${pmid || Date.now()}`);
-      return this.parseCOIResult(result, pmid);
-    } catch (err) {
-      console.warn('[AG08Adapter] COI determination failed, using fallback:', err);
-      return this.fallbackDetermineCountries(segments, pmid);
-    }
+    return this.parseCOIResult(await this.run(segments, pmid));
   }
 
   /**
@@ -154,7 +129,7 @@ export class AG08COIAdapter {
       }
     }
 
-    return { countryCode: null, status: 'unknown', reviewRequired: false, evidenceCount: 0 };
+    return { countryCode: null, status: 'unknown', reviewRequired: true, evidenceCount: 0 };
   }
 
   // ============================================================================
@@ -208,24 +183,6 @@ export class AG08COIAdapter {
     return chunks;
   }
 
-  private createMockProvider(): any {
-    // Mock provider that returns structured COI extraction
-    // In production, this would be a real LLM provider
-    return {
-      async complete({ systemPrompt, userPrompt, responseFormat, temperature, maxTokens, requestId }: any): Promise<any> {
-        // Return mock extraction - in real use, this calls the LLM
-        return {
-          content: JSON.stringify({
-            candidates: [],
-            eventIds: [],
-            incomplete: false,
-          }),
-          finishReason: 'stop',
-        };
-      },
-    };
-  }
-
   private parseCOIResult(result: COIResult, pmid?: string) {
     const eventCountries = result.decisions.map(d => ({
       eventId: d.eventId,
@@ -249,77 +206,8 @@ export class AG08COIAdapter {
     };
   }
 
-  private fallbackDetermineCountries(segments: COISegment[], pmid?: string) {
-    // Simple heuristic: look for country names in text
-    const countryPatterns: Record<string, RegExp> = {
-      US: /\b(?:USA?|United States|America)\b/gi,
-      GB: /\b(?:UK|United Kingdom|Britain|England|Scotland|Wales|Northern Ireland)\b/gi,
-      DE: /\b(?:Germany|Deutschland)\b/gi,
-      FR: /\b(?:France|French)\b/gi,
-      JP: /\b(?:Japan|Japanese)\b/gi,
-      CN: /\b(?:China|Chinese)\b/gi,
-      CA: /\b(?:Canada|Canadian)\b/gi,
-      AU: /\b(?:Australia|Australian)\b/gi,
-      IT: /\b(?:Italy|Italian)\b/gi,
-      ES: /\b(?:Spain|Spanish)\b/gi,
-      BR: /\b(?:Brazil|Brazilian)\b/gi,
-      IN: /\b(?:India|Indian)\b/gi,
-      EU: /\b(?:European Union|EU)\b/gi,
-    };
-
-    const fullText = segments.map(s => s.text).join(' ');
-    const detected: Record<string, { count: number; locators: string[] }> = {};
-
-    for (const [code, pattern] of Object.entries(countryPatterns)) {
-      const matches = fullText.match(pattern);
-      if (matches) {
-        detected[code] = {
-          count: matches.length,
-          locators: segments
-            .filter(s => pattern.test(s.text))
-            .map(s => s.locator),
-        };
-      }
-    }
-
-    // Get top country
-    const topCountry = Object.entries(detected)
-      .sort(([, a], [, b]) => b.count - a.count)[0];
-
-    const eventCountries = topCountry
-      ? [{
-          eventId: `event-${pmid || 'unknown'}-1`,
-          countryCode: topCountry[0],
-          status: 'inferred' as const,
-          reviewRequired: true,
-          evidence: topCountry[1].locators.map(loc => ({
-            patientId: 'patient-1',
-            eventId: `event-${pmid || 'unknown'}-1`,
-            country: topCountry[0],
-            role: 'event',
-            quote: '',
-            locator: loc,
-          })),
-        }]
-      : [{
-          eventId: `event-${pmid || 'unknown'}-1`,
-          countryCode: null,
-          status: 'unknown' as const,
-          reviewRequired: true,
-          evidence: [],
-        }];
-
-    const sourceSha256 = createHash('sha256').update(segments.map(s => s.text).join('')).digest('hex');
-
-    return {
-      eventCountries,
-      warnings: Object.keys(detected).length === 0 ? ['NO_COUNTRY_DETECTED'] : [],
-      sourceSha256,
-    };
-  }
 }
 
-// ============================================================================
 // FACTORY
 // ============================================================================
 
