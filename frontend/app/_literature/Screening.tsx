@@ -77,12 +77,12 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
   const evidence = record.evidence.find(e => e.id === evidenceId);
   const draftKey=JSON.stringify([record.id,record.screeningResultId,record.reviewVersion]);
   const draft = drafts[draftKey] ?? {};
-  const editable=!supplied&&!!record.screeningResultId&&Number.isSafeInteger(record.reviewVersion)&&record.workflowState==="SCREENING_REVIEW";
+  const editable=!!supplied||!!record.screeningResultId&&Number.isSafeInteger(record.reviewVersion)&&record.workflowState==="SCREENING_REVIEW";
   const decision=draft.decision??record.fields.find(f=>f.id==="decision")?.human??"";
   const comments=draft["review-note"]??record.fields.find(f=>f.id==="review-note")?.human??"";
   function change(field:string,value:string){setDrafts(previous=>({...previous,[draftKey]:{...previous[draftKey],[field]:value}}));setMessage(undefined);}
   async function submit(){
-    if(busy||!editable)return;
+    if(busy||!editable||supplied)return;
     if(!["INCLUDE","EXCLUDE","REVIEW"].includes(decision)||comments.trim().length<3){setMessage("screening.validation");return;}
     setBusy(true);setMessage(undefined);
     const lockUrl="/api/v1/screening/records/"+encodeURIComponent(record.id)+"/lock";
@@ -112,7 +112,7 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
     { name: t("screening.4"), initialWidth: "46.2%", content: <div>
       <h2>{record.title}</h2>
       {record.evidence.filter(e=>e.id==="abstract").map(e=><Button key={e.id} variant="ghost" onClick={()=>showEvidence(e.id)}>{e.label}</Button>)}<Tag>{t("screening.5",{version:record.aiVersion})}</Tag>
-      <Notice>{t("screening.editScope")}</Notice>
+      <Notice>{supplied?"Synthetic QC draft only — changes are local and cannot be submitted.":t("screening.editScope")}</Notice>
       <div>{t("screening.reviewState",{status:record.reviewStatus??"—",version:record.reviewVersion??"—"})}</div>
       <table style={{width:"100%",tableLayout:"fixed",borderCollapse:"collapse"}}>
         <thead><tr><th scope="col">{t("screening.7")}</th><th scope="col">{t("screening.8")}</th><th scope="col">{t("screening.9")}</th></tr></thead>
@@ -133,7 +133,7 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
         })}</tbody>
       </table>
       {message&&<div role="status"><Notice>{t(message)}</Notice></div>}
-      <Button disabled={!editable||busy||message==="screening.conflict"} onClick={submit}>{t(busy?"screening.saving":"screening.14")}</Button>
+      <Button disabled={!!supplied||!editable||busy||message==="screening.conflict"} onClick={submit}>{t(busy?"screening.saving":"screening.14")}</Button>
       <Button disabled={busy||!!supplied} onClick={()=>{setMessage(undefined);setRetry(n=>n+1);}}>{t("screening.reload")}</Button>
     </div> },
     { name: t("screening.15"), content: evidence ? <div>
