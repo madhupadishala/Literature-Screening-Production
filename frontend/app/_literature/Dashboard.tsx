@@ -1,16 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation, type MessageKey } from "@/lib/i18n";
 import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Workspace";
 import { Button } from "@/components/ui/primitives/Button";
 import { Tag } from "@/components/ui/operational/Controls";
 
 const categories = [
-  { key: "overdue", label: "Overdue items" },
-  { key: "disagreement", label: "AI–human disagreements" },
-  { key: "qcFailed", label: "Failed QC" },
-  { key: "qcPending", label: "Pending QC" },
-  { key: "prioritySafety", label: "High-priority safety hits" },
+  { key: "overdue", label: "dashboard.1" },
+  { key: "disagreement", label: "dashboard.2" },
+  { key: "qcFailed", label: "dashboard.3" },
+  { key: "qcPending", label: "dashboard.4" },
+  { key: "prioritySafety", label: "dashboard.5" },
 ] as const;
 type Category = typeof categories[number]["key"];
 export type DashboardException = {
@@ -22,32 +23,33 @@ export type DashboardSnapshot = {
 };
 
 export function Dashboard({ snapshot }: { snapshot?: DashboardSnapshot }) {
+  const { t } = useTranslation();
   const [category, select] = useState<Category>("overdue");
   const active = categories.find(item => item.key === category)!;
   const queue = snapshot?.categories[category];
   return <WorkspaceContainer panels={[
-    { name: "Exception overview", initialWidth: "23%", content: <div style={{padding:"var(--nx-inset)"}}>
-      <h2>Exceptions</h2>
-      <p>{snapshot ? "Snapshot: " + snapshot.asOf : "Authorized metrics unavailable"}</p>
+    { name: t("dashboard.6"), initialWidth: "23%", content: <div style={{padding:"var(--nx-inset)"}}>
+      <h2>{t("dashboard.7")}</h2>
+      <p>{snapshot ? t("dashboard.8",{asOf:snapshot.asOf}) : t("dashboard.9")}</p>
       {categories.map(item => {
         const metric = snapshot?.categories[item.key];
         return <div key={item.key} style={{borderBottom:"var(--nx-rule)",paddingBlock:"var(--nx-gap)"}}>
-          <Button variant="ghost" aria-pressed={category === item.key} onClick={() => select(item.key)}>{item.label}</Button>
-          <Tag tone={metric && metric.count > 0 ? "warning" : "neutral"}>{metric ? metric.count : "Unavailable"}</Tag>
+          <Button variant="ghost" aria-pressed={category === item.key} onClick={() => select(item.key)}>{t(item.label)}</Button>
+          <Tag tone={metric && metric.count > 0 ? "warning" : "neutral"}>{metric ? metric.count : t("dashboard.10")}</Tag>
         </div>;
       })}
     </div> },
-    { name: "Exception worklist", content: <div style={{padding:"var(--nx-inset)"}}>
-      <h2>{active.label}</h2>
-      {!queue ? <WorkspaceState state="empty">No authorized data source is connected for this category. Counts and records are unknown.</WorkspaceState> :
-        queue.items.length === 0 ? <WorkspaceState state="empty">{queue.count === 0 ? "No exceptions reported in this snapshot." : "Exception details are unavailable."}</WorkspaceState> :
+    { name: t("dashboard.11"), content: <div style={{padding:"var(--nx-inset)"}}>
+      <h2>{t(active.label)}</h2>
+      {!queue ? <WorkspaceState state="empty">{t("dashboard.12")}</WorkspaceState> :
+        queue.items.length === 0 ? <WorkspaceState state="empty">{queue.count === 0 ? t("dashboard.13") : t("dashboard.14")}</WorkspaceState> :
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",textAlign:"left"}}>
-          <thead><tr>{["Record","Exception","Owner","Due date"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <thead><tr>{["dashboard.15","dashboard.16","dashboard.17","dashboard.18"].map(label => <th key={label} scope="col">{t(label as MessageKey)}</th>)}</tr></thead>
           <tbody>{queue.items.map(item => <tr key={item.id} style={{borderTop:"var(--nx-rule)"}}>
-            <td>{item.title}<div>{item.id}</div></td><td>{item.detail}</td><td>{item.owner ?? "Not reported"}</td><td>{item.dueAt ?? "Not reported"}</td>
+            <td>{item.title}<div>{item.id}</div></td><td>{item.detail}</td><td>{item.owner ?? t("dashboard.19")}</td><td>{item.dueAt ?? t("dashboard.19")}</td>
           </tr>)}</tbody>
         </table></div>}
-      {queue && <p>Showing {queue.items.length} of {queue.count} reported exceptions.</p>}
+      {queue && <p>{t("dashboard.20",{shown:queue.items.length,total:queue.count})}</p>}
     </div> }
   ]}/>;
 }
