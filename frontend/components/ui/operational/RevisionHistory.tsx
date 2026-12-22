@@ -19,11 +19,13 @@ export interface AssessmentRevision {
   readonly status: string;
 }
 
-export function RevisionHistory({ revisions }: { revisions?: readonly AssessmentRevision[] }) {
+export function RevisionHistory({ revisions, loading, failed, onRetry }: { revisions?: readonly AssessmentRevision[]; loading?:boolean; failed?:boolean; onRetry?:()=>void }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<"all" | "AI" | "human">("all");
   const visible = (revisions ?? []).filter(r => filter === "all" || r.actor.kind === filter)
     .slice().sort((a,b) => a.revisionNumber - b.revisionNumber || a.timestamp.localeCompare(b.timestamp) || a.id.localeCompare(b.id));
+  if(loading)return <div role="status">{t("screening.historyLoading")}</div>;
+  if(failed)return <div role="alert">{t("screening.historyError")} {onRetry&&<Button onClick={onRetry}>{t("screening.retry")}</Button>}</div>;
   return <div style={{padding:"var(--nx-inset)",minWidth:0,overflowWrap:"anywhere"}}>
     <div role="group" aria-label={t("revision.1")} style={{display:"flex",flexWrap:"wrap",gap:"var(--nx-gap)"}}>
       {(["all","AI","human"] as const).map(kind => <Button key={kind} variant={filter === kind ? "primary" : "secondary"}
