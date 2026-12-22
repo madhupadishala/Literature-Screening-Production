@@ -212,7 +212,10 @@ export const english = {
   "hits.actions": "Right-click or ••• for actions · Click row to select only",
   "hits.worklistLoading": "Loading authorized worklist…",
   "hits.worklistError": "Worklist could not be loaded.",
-  "hits.worklistRetry": "Retry"
+  "hits.worklistRetry": "Retry",
+  "screening.loading":"Loading authorized screening records…",
+  "screening.error":"Screening records could not be loaded.",
+  "screening.retry":"Retry"
 } as const;
 export type MessageKey = keyof typeof english;
 export const locales = {en:"English",zh:"中文",ja:"日本語",es:"Español",fr:"Français",de:"Deutsch",pt:"Português",ko:"한국어",ar:"العربية",it:"Italiano",ru:"Русский",te:"తెలుగు",hi:"हिन्दी",bn:"বাংলা",ta:"தமிழ்",kn:"ಕನ್ನಡ"} as const;
