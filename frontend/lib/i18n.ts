@@ -215,7 +215,19 @@ export const english = {
   "hits.worklistRetry": "Retry",
   "screening.loading":"Loading authorized screening records…",
   "screening.error":"Screening records could not be loaded.",
-  "screening.retry":"Retry"
+  "screening.retry":"Retry",
+  "screening.conflict":"The record changed or the edit proof is stale. Reload and review the current assessment before submitting again.",
+  "screening.lease":"An edit lease is unavailable or expired. Retry when the record is available.",
+  "screening.validation":"Select a decision and enter a rationale of at least three characters. Check the review requirements.",
+  "screening.saveError":"QC save could not be confirmed. Reload before retrying.",
+  "screening.saved":"QC saved. Refreshing the assessment and history.",
+  "screening.editScope":"Only the final screening decision and review rationale can currently be submitted. Other assessments are read-only.",
+  "screening.reviewState":"Review status: {status} · Version: {version}",
+  "screening.choose":"Select decision",
+  "screening.saving":"Submitting QC…",
+  "screening.reload":"Reload assessment",
+  "screening.historyLoading":"Loading assessment history…",
+  "screening.historyError":"Assessment history could not be loaded."
 } as const;
 export type MessageKey = keyof typeof english;
 export const locales = {en:"English",zh:"中文",ja:"日本語",es:"Español",fr:"Français",de:"Deutsch",pt:"Português",ko:"한국어",ar:"العربية",it:"Italiano",ru:"Русский",te:"తెలుగు",hi:"हिन्दी",bn:"বাংলা",ta:"தமிழ்",kn:"ಕನ್ನಡ"} as const;
