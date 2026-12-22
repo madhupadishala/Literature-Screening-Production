@@ -80,7 +80,7 @@ export function ProductHits({data}:{data?:AuthorizedHitsData;preview?:unknown}){
    const all=new Map<string,Article & {mine?:boolean}>();
    let offset:number|null=0;
    while(offset!==null){
-    const response=await fetch("/api/literature/hits?limit=250&offset="+offset,{signal:controller.signal,credentials:"same-origin",cache:"no-store"});
+    const response: Response=await fetch("/api/literature/hits?limit=250&offset="+offset,{signal:controller.signal,credentials:"same-origin",cache:"no-store"});
     if(!response.ok)throw new Error("Worklist request failed");
     const body=await response.json();
     if(body.success!==true||!Array.isArray(body.data?.rows))throw new Error("Invalid worklist response");
@@ -88,7 +88,7 @@ export function ProductHits({data}:{data?:AuthorizedHitsData;preview?:unknown}){
      if(typeof row.id!=="string"||typeof row.title!=="string"||!Array.isArray(row.authors))throw new Error("Invalid worklist row");
      all.set(row.id,row);
     }
-    const next=body.data.next;
+    const next: number | null=body.data.next;
     if(next!==null&&(!Number.isSafeInteger(next)||next<=offset))throw new Error("Invalid pagination");
     offset=next;
    }
