@@ -5,11 +5,13 @@ import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Worksp
 import { Button } from "@/components/ui/primitives/Button";
 import { Notice } from "@/components/ui/feedback/Feedback";
 import { Multiline, Tag } from "@/components/ui/operational/Controls";
+import { RevisionHistory, type AssessmentRevision } from "@/components/ui/operational/RevisionHistory";
 
 export type ScreeningRecord = {
   id: string;
   title: string;
   aiVersion: string;
+  revisions?: readonly AssessmentRevision[];
   fields: readonly { id: string; label: string; ai: string | null; human: string | null; evidenceIds: readonly string[] }[];
   evidence: readonly { id: string; label: string; text: string; sourceUrl?: string }[];
 };
@@ -55,6 +57,7 @@ export function Screening({ records }: { records?: readonly ScreeningRecord[] })
     { name: "Linked source evidence", content: evidence ? <div>
       <h3>{evidence.label}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{evidence.text}</p>
       {evidence.sourceUrl?.startsWith("https://") && <a href={evidence.sourceUrl} target="_blank" rel="noreferrer">Open source ↗</a>}
-    </div> : <WorkspaceState state="empty">Select an evidence reference from the assessment comparison.</WorkspaceState> }
+    </div> : <WorkspaceState state="empty">Select an evidence reference from the assessment comparison.</WorkspaceState> },
+    { name: "Assessment revision history", collapsed: true, initialWidth: "30.8%", content: <RevisionHistory key={record.id} revisions={record.revisions}/> }
   ]}/>;
 }
