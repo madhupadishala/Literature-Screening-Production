@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "@/lib/i18n";
 import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Workspace";
 import { Button } from "@/components/ui/primitives/Button";
@@ -15,6 +15,9 @@ export interface MedicalReviewRecord {
   readonly caseId?: string;
   readonly title: string;
   readonly aiVersion: string;
+  readonly qcVersion?: number;
+  readonly reviewStatus?: string;
+  readonly workflowState?: string;
   readonly aiSummary: string | null;
   readonly reviewer?: { readonly id: string; readonly name: string };
   readonly fields: readonly {
@@ -30,12 +33,41 @@ export interface MedicalReviewRecord {
 }
 
 type Draft = { fields: Record<string,string>; decisionId: string; reason: string };
-export function MedicalReview({ records }: { records?: readonly MedicalReviewRecord[] }) {
+export function MedicalReview({ records: supplied }: { records?: readonly MedicalReviewRecord[] }) {
   const { t } = useTranslation();
   const [selected, select] = useState<string>();
   const [evidenceId, showEvidence] = useState<string>();
   const [drafts, setDrafts] = useState<Record<string,Draft>>({});
-  if (!records) return <WorkspaceState state="empty">{t("medical.unavailable")}</WorkspaceState>;
+  const [loaded,setLoaded]=useState<readonly MedicalReviewRecord[]>();
+  const [failed,setFailed]=useState(false);
+  const [retry,setRetry]=useState(0);
+  useEffect(()=>{
+    if(supplied)return;
+    const controller=new AbortController();
+    setLoaded(undefined);setFailed(false);
+    async function load(){
+      const all=new Map<string,MedicalReviewRecord>();
+      let offset:number|null=0;
+      while(offset!==null){
+        const response=await fetch("/api/literature/review?view=comparison&limit=100&offset="+offset,{credentials:"same-origin",cache:"no-store",signal:controller.signal});
+        if(!response.ok)throw new Error("Medical review retrieval failed");
+        const body=await response.json();
+        if(body.success!==true||!Array.isArray(body.data?.records))throw new Error("Invalid review response");
+        for(const row of body.data.records){
+          if(typeof row.id!=="string"||typeof row.title!=="string"||!Array.isArray(row.fields)||!Array.isArray(row.evidence))throw new Error("Invalid review record");
+          all.set(row.id,row);
+        }
+        const next=body.data.next;
+        if(next!==null&&(!Number.isSafeInteger(next)||next<=offset))throw new Error("Invalid pagination");
+        offset=next;
+      }
+      if(!controller.signal.aborted)setLoaded([...all.values()]);
+    }
+    load().catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+    return ()=>controller.abort();
+  },[supplied,retry]);
+  const records=supplied??loaded;
+  if(!records)return <div role={failed?"alert":"status"}>{t(failed?"medical.error":"medical.loading")} {failed&&<Button onClick={()=>setRetry(n=>n+1)}>{t("medical.retry")}</Button>}</div>;
   const record = records.find(r => r.id === selected) ?? records[0];
   if (!record) return <WorkspaceState state="empty">{t("medical.empty")}</WorkspaceState>;
   const draftKey = JSON.stringify([record.id,record.version]);
@@ -52,6 +84,8 @@ export function MedicalReview({ records }: { records?: readonly MedicalReviewRec
     </div> },
     { name:t("medical.review"),initialWidth:"46.2%",content:<div style={{padding:"var(--nx-inset)",minWidth:0}}>
       <h2>{record.title}</h2>
+      <div>{t("medical.versions",{qc:record.qcVersion??"—",medical:record.version,status:record.reviewStatus??"—",workflow:record.workflowState??"—"})}</div>
+      {record.evidence.map(item=><Button key={item.id} variant="ghost" onClick={()=>showEvidence(item.id)}>{item.label}</Button>)}
       <div>{t("medical.article",{id:record.articleId})}</div>
       {record.caseId && <div>{t("medical.case",{id:record.caseId})}</div>}
       <Tag>{t("screening.5",{version:record.aiVersion})}</Tag>
@@ -68,7 +102,7 @@ export function MedicalReview({ records }: { records?: readonly MedicalReviewRec
           </th>
           <td style={{whiteSpace:"pre-wrap"}}>{field.ai ?? t("screening.11")}</td>
           <td style={{whiteSpace:"pre-wrap"}}>{field.qc ?? t("screening.11")}</td>
-          <td><Multiline label={t("screening.12",{field:field.label})} value={draft.fields[field.id] ?? field.medical ?? ""}
+          <td><Multiline disabled={!supplied} label={t("screening.12",{field:field.label})} value={draft.fields[field.id] ?? field.medical ?? ""}
             onChange={e => {const value=e.target.value;update(current => ({...current,fields:{...current.fields,[field.id]:value}}));}}/>
             {draft.fields[field.id] !== undefined && draft.fields[field.id] !== (field.medical ?? "") && <Tag tone="warning">{t("screening.13")}</Tag>}
           </td>
@@ -76,13 +110,13 @@ export function MedicalReview({ records }: { records?: readonly MedicalReviewRec
       </table></div>
       <h3>{t("medical.decision")}</h3>
       <p>{t("medical.reviewer")}: {record.reviewer?.name ?? t("dashboard.19")}</p>
-      <label>{t("medical.decision")} <select value={draft.decisionId} disabled={!record.decisionOptions?.length}
+      <label>{t("medical.decision")} <select value={draft.decisionId} disabled={!supplied||!record.decisionOptions?.length}
         onChange={e => {const decisionId=e.target.value;update(current => ({...current,decisionId}));}}>
         <option value="">{t("medical.choose")}</option>
         {record.decisionOptions?.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
       </select></label>
       {!record.decisionOptions?.length && <p>{t("medical.noOptions")}</p>}
-      <Multiline label={t("medical.reason")} value={draft.reason} onChange={e => {const reason=e.target.value;update(current => ({...current,reason}));}}/>
+      <Multiline disabled={!supplied} label={t("medical.reason")} value={draft.reason} onChange={e => {const reason=e.target.value;update(current => ({...current,reason}));}}/>
       <Button disabled>{t("medical.signoff")}</Button><p>{t("medical.signoffUnavailable")}</p>
     </div> },
     { name:t("screening.15"),content:evidence ? <div style={{padding:"var(--nx-inset)"}}>
