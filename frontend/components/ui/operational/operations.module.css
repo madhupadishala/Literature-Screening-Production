@@ -5,7 +5,8 @@
 .ribbon {background:color-mix(in srgb,var(--nx-selected) 55%,white);border-left:3px solid var(--nx-action)}
 .section[data-child=true]>.ribbon {background:var(--nx-canvas);border:0}
 .ribbon>button:first-child {flex:1;justify-content:start;background:transparent;color:var(--nx-ink);font-weight:var(--nx-semibold);white-space:normal;text-align:left;min-height:max(26px,var(--nx-control))}
-.ribbon>button:first-child:hover {background:var(--nx-selected)}
+.ribbon>button:first-child:hover:not(:disabled),.ribbon>button:first-child:active:not(:disabled) {background:var(--nx-selected);color:var(--nx-ink)}
+.ribbon>button:first-child:focus-visible {outline-offset:-2px;color:var(--nx-ink)}
 .ribbon>button span:last-child:not(:first-child){font-weight:400;color:var(--nx-muted)}
 .select {min-width:0}
 .select {font-weight:var(--nx-medium);display:grid;gap:var(--nx-gap)}
