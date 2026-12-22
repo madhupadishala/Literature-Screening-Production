@@ -6,7 +6,7 @@ import { screeningAgent } from "@/lib/ai/screening-agent";
 import { screeningValidator } from "@/lib/ai/screening-validator";
 import { validateAuditReason } from "@/lib/audit/reason";
 import { getPostgresPool } from "@/lib/database/postgres";
-import {requireMutationLease,type LeaseProof} from "@/lib/literature/assignment/lock-service";
+import {requireMutationLease,LeaseError,type LeaseProof} from "@/lib/literature/assignment/lock-service";
 import type { RequestPrincipal } from "@/lib/rbac/request-principal";
 
 import { finalIncludeEligibility } from "./governed-decision";
@@ -349,7 +349,7 @@ function comparison(row: ScreeningQueueRow) {
   if(row.source_abstract) evidence.push({id:"abstract",label:"Source abstract",text:row.source_abstract});
   return {id:row.package_id,title:row.source_title||text(row.article_identity?.title,"—"),
     aiVersion:row.result_id ? [text(execution.model),String(row.result_version)].filter(Boolean).join(" / ") : "—",
-    fields,evidence};
+    fields,evidence,screeningResultId:row.result_id,reviewVersion:row.review_version??0,reviewStatus:row.review_status,workflowState:row.workflow_state};
 }
 
 export async function listScreeningComparison(input:{principal:RequestPrincipal;limit:number;offset:number}) {
@@ -359,6 +359,25 @@ export async function listScreeningComparison(input:{principal:RequestPrincipal;
     [input.principal.tenantId,input.principal.workspaceId,input.principal.environment,input.limit,input.offset]
   );
   return result.rows.map(comparison);
+}
+
+export async function listScreeningRevisions(principal:RequestPrincipal,packageId:string) {
+  await queueRow({principal,packageId});
+  const result=await getPostgresPool().query<{id:string;occurred_at:Date;details:Record<string,unknown>}>(
+    `SELECT a.id,a.occurred_at,a.details FROM audit_events a
+      JOIN literature_packages p ON p.id=a.package_id AND p.tenant_id=a.tenant_id
+      WHERE p.tenant_id=$1 AND p.workspace_id=$2 AND p.environment=$3 AND p.id=$4
+      AND a.event_type='SCREENING_FIELD_REVISION'
+      AND a.details->>'workspaceId'=$2::text AND a.details->>'environment'=$3::text
+      ORDER BY a.occurred_at,a.id`,
+    [principal.tenantId,principal.workspaceId,principal.environment,packageId]);
+  return result.rows.map(a=>({
+    id:a.id,timestamp:a.occurred_at.toISOString(),
+    revisionNumber:a.details.revisionNumber,actor:a.details.actor,
+    fieldId:a.details.fieldId,fieldLabel:a.details.fieldLabel,
+    previousValue:a.details.previousValue,newValue:a.details.newValue,
+    reason:a.details.reason,status:a.details.status
+  }));
 }
 
 export async function listScreeningWorklist(input: {
@@ -648,11 +667,14 @@ export async function saveScreeningReview(input: {
       `SELECT result.id, result.result_payload
        FROM screening_results result
        JOIN literature_packages package ON package.id = result.package_id
-       WHERE result.tenant_id = $1 AND package.id = $2 AND result.id = $3
+       WHERE result.tenant_id = $1 AND package.tenant_id = $1 AND package.id = $2 AND result.id = $3
+       AND package.workspace_id = $4 AND package.environment = $5
+       AND NOT EXISTS (SELECT 1 FROM screening_results newer WHERE newer.tenant_id=result.tenant_id AND newer.package_id=result.package_id AND newer.result_version>result.result_version)
+       AND EXISTS (SELECT 1 FROM literature_workflow_state w WHERE w.package_id=package.id AND w.tenant_id=package.tenant_id AND w.workflow_state='SCREENING_REVIEW')
        FOR UPDATE OF result, package`,
-      [input.principal.tenantId, review.packageId, review.screeningResultId],
+      [input.principal.tenantId, review.packageId, review.screeningResultId,input.principal.workspaceId,input.principal.environment],
     );
-    if (!target.rows[0]) throw new Error("Screening result was not found in the active tenant.");
+    if (!target.rows[0]) throw new LeaseError(409,"STALE_RESULT","Screening result is no longer available for QC.");
 
     if (review.status === "approved" && review.finalDecision === "INCLUDE") {
       const storedPayload = recordValue(target.rows[0].result_payload);
@@ -668,15 +690,15 @@ export async function saveScreeningReview(input: {
       }
     }
 
-    const existing = await client.query<{ review_version: number }>(
-      `SELECT review_version FROM screening_reviews
+    const existing = await client.query<{ review_version: number;final_decision:string;comments:string|null;review_status:string }>(
+      `SELECT review_version,final_decision,comments,review_status FROM screening_reviews
        WHERE tenant_id = $1 AND package_id = $2 AND screening_result_id = $3
        FOR UPDATE`,
       [input.principal.tenantId, review.packageId, review.screeningResultId],
     );
     const currentVersion = existing.rows[0]?.review_version ?? 0;
-    if (review.expectedVersion !== undefined && review.expectedVersion !== currentVersion) {
-      throw new Error(
+    if (!Number.isSafeInteger(review.expectedVersion) || review.expectedVersion !== currentVersion) {
+      throw new LeaseError(409,"VERSION_CONFLICT",
         `Screening review version conflict. Expected ${review.expectedVersion}, current version is ${currentVersion}.`,
       );
     }
@@ -790,6 +812,23 @@ export async function saveScreeningReview(input: {
         }),
       ],
     );
+    const previous=existing.rows[0];
+    const actor=await client.query<{display_name:string}>(`SELECT display_name FROM application_users WHERE id=$1`,[input.principal.userId]);
+    for(const [fieldId,fieldLabel,previousValue,newValue] of [
+      ["decision","Screening decision",previous?.final_decision??null,review.finalDecision],
+      ["review-note","Human review rationale",previous?.comments??null,review.comments.trim()],
+      ["status","Review status",previous?.review_status??null,review.status],
+    ]){
+      if(previousValue===newValue)continue;
+      await client.query(`INSERT INTO audit_events(tenant_id,package_id,actor_id,event_type,event_category,outcome,details)
+        VALUES($1,$2,$3,'SCREENING_FIELD_REVISION','LITERATURE_SCREENING','success',$4::jsonb)`,
+        [input.principal.tenantId,review.packageId,input.principal.userId,JSON.stringify({
+          workspaceId:input.principal.workspaceId,environment:input.principal.environment,
+          screeningResultId:review.screeningResultId,revisionNumber:saved.rows[0].review_version,
+          actor:{kind:"human",id:input.principal.userId,name:actor.rows[0]?.display_name||input.principal.userId},
+          fieldId,fieldLabel,previousValue,newValue,reason:review.comments.trim(),status:review.status
+        })]);
+    }
     await client.query("COMMIT");
 
     return {
