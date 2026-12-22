@@ -7,6 +7,7 @@ import {
   executeScreening,
   listScreeningWorklist,
   listScreeningComparison,
+  listScreeningRevisions,
   saveScreeningReview,
 } from "@/lib/literature/screening/screening-workflow-service";
 import type {
@@ -30,6 +31,12 @@ export async function GET(request: NextRequest): Promise<Response> {
       NEXUS_MODULES.LITERATURE,
       PERMISSIONS.SEARCH_HISTORY_VIEW,
     );
+    if(request.nextUrl.searchParams.get("view")==="revisions"){
+      const packageId=request.nextUrl.searchParams.get("packageId")||"";
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(packageId))return Response.json({success:false,error:"Invalid packageId."},{status:400});
+      const revisions=await listScreeningRevisions(principal,packageId);
+      return Response.json({success:true,data:{revisions}},{headers:{"Cache-Control":"no-store"}});
+    }
     const rawLimit = Number(request.nextUrl.searchParams.get("limit") || 250);
     if(request.nextUrl.searchParams.get("view")==="comparison"){
       const offset=Number(request.nextUrl.searchParams.get("offset")||0);
@@ -91,6 +98,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       NEXUS_MODULES.LITERATURE,
       PERMISSIONS.SCREENING_REVIEW,
       );
+      if(!Number.isSafeInteger((body.input as SaveScreeningReviewInput).expectedVersion))return Response.json({success:false,error:"Expected review version required."},{status:400});
       const mutation = await saveScreeningReview({
         principal,
         review: body.input as SaveScreeningReviewInput & Partial<LeaseProof>,
@@ -100,6 +108,6 @@ export async function POST(request: NextRequest): Promise<Response> {
 
     throw new Error("Invalid Screening workflow action.");
   } catch (error) {
-    return routeErrorResponse(error);
+    return leaseResponse(error)??routeErrorResponse(error);
   }
 }
