@@ -96,13 +96,28 @@ export function WorkspaceState({ state, children }: {
 type Panel = { name: string; content: ReactNode; collapsed?: boolean; initialWidth?: string };
 
 export function WorkspaceContainer({ panels }: { panels: Panel[] }) {
-  const visible = panels.filter(p => !p.collapsed);
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const id = useId();
+  const isCollapsed = (panel: Panel) => overrides[panel.name] ?? panel.collapsed ?? false;
+  const visibleCount = panels.filter(panel => !isCollapsed(panel)).length;
   return <div className={s.panels}>
-    {visible.map(({ name, content, initialWidth }, index) =>
-      <section key={name} aria-label={name} tabIndex={0} className={s.panel}
-        style={index < visible.length - 1 ? { width: initialWidth, resize: "horizontal" } : undefined}>
-        {content}
-      </section>)}
+    {panels.map(({ name, content, initialWidth }, index) => {
+      const collapsed = isCollapsed(panels[index]);
+      const panelId = id + "-" + index;
+      return <section key={name} aria-label={name} tabIndex={collapsed ? undefined : 0}
+        className={s.panel} style={collapsed ? { minWidth: 0, width: "auto", flex: "none", alignSelf: "flex-start" } :
+          { width: initialWidth, flex: visibleCount === 1 || !panels.slice(index + 1).some(p => !isCollapsed(p)) ? "1" : "none",
+            resize: visibleCount > 1 && panels.slice(index + 1).some(p => !isCollapsed(p)) ? "horizontal" : undefined }}>
+        {panels.length > 1 && <div className={s.row} style={{ padding: "var(--nx-gap) var(--nx-inset)", background: "var(--nx-section)", borderBottom: "var(--nx-rule)" }}>
+          <Button variant="ghost" aria-expanded={!collapsed} aria-controls={panelId}
+            disabled={!collapsed && visibleCount === 1}
+            onClick={() => setOverrides(previous => ({ ...previous, [name]: !collapsed }))}>
+            {collapsed ? "Expand " : "Collapse "}{name}
+          </Button>
+        </div>}
+        <div id={panelId} hidden={collapsed}>{content}</div>
+      </section>;
+    })}
   </div>;
 }
 
