@@ -90,7 +90,28 @@ export const english = {
   "revision.11": "Not recorded",
   "revision.12": "New value",
   "revision.13": "Reason:",
-  "revision.14": "Revision ID: {id}"
+  "revision.14": "Revision ID: {id}",
+  "medical.unavailable": "Authorized medical review worklist is unavailable. No decisions can be submitted.",
+  "medical.empty": "No articles awaiting medical review.",
+  "medical.queue": "Medical review worklist",
+  "medical.review": "Medical assessment",
+  "medical.article": "Article reference: {id}",
+  "medical.case": "Case reference: {id}",
+  "medical.ai": "AI assessment summary",
+  "medical.qc": "Prior human QC assessment",
+  "medical.field": "Review field",
+  "medical.draft": "Medical reviewer draft",
+  "medical.notice": "Edits are local drafts only. No medical decision or sign-off has been committed.",
+  "medical.decision": "Decision draft",
+  "medical.choose": "Select a decision",
+  "medical.reason": "Decision rationale",
+  "medical.reviewer": "Assigned reviewer",
+  "medical.signoff": "Submit medical review and sign off",
+  "medical.signoffUnavailable": "Sign-off requires an authorized review service, current record version and verified reviewer identity.",
+  "medical.safety": "Safety assessment",
+  "medical.causality": "Causality assessment",
+  "medical.other": "Other assessment",
+  "medical.noOptions": "Authorized decision options unavailable."
 } as const;
 export type MessageKey = keyof typeof english;
 export const locales = {en:"English",zh:"中文",ja:"日本語",es:"Español",fr:"Français",de:"Deutsch",pt:"Português",ko:"한국어",ar:"العربية",it:"Italiano",ru:"Русский",te:"తెలుగు",hi:"हिन्दी",bn:"বাংলা",ta:"தமிழ்",kn:"ಕನ್ನಡ"} as const;
