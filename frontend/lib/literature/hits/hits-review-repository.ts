@@ -33,6 +33,8 @@ interface HitsWorklistRow {
   duplicate_source_count: string | number;
   duplicate_confidence: string | number | null;
   duplicate_signals: unknown;
+  owner_name: string | null;
+  owner_id: string | null;
 }
 
 interface ReviewRow {
@@ -261,7 +263,8 @@ export async function listHitsForReview(input: {
   principal: RequestPrincipal;
   status?: HitsReviewStatus;
   limit?: number;
-}): Promise<HitsWorklistRecord[]> {
+  offset?: number;
+}): Promise<Array<HitsWorklistRecord & {worklist_metadata: {owner?:string;mine:boolean;authors:string[];source:string;sourceRecordId?:string;abstract?:string;url?:string}}>> {
   if (!input.principal.workspaceId) return [];
   const limit = Math.max(1, Math.min(input.limit ?? 250, 500));
   const result = await getPostgresPool().query<HitsWorklistRow>(
@@ -292,6 +295,8 @@ export async function listHitsForReview(input: {
         review.reviewed_at,
         reviewer.display_name AS reviewed_by,
         workflow.workflow_state,
+        assignee.display_name AS owner_name,
+        assignment.assigned_to_user_id AS owner_id,
         COALESCE(duplicates.duplicate_source_count, 0) AS duplicate_source_count,
         duplicates.duplicate_confidence,
         COALESCE(duplicates.duplicate_signals, '[]'::jsonb) AS duplicate_signals
@@ -308,6 +313,14 @@ export async function listHitsForReview(input: {
        AND review.hits_result_id = latest.id
       LEFT JOIN application_users reviewer
         ON reviewer.id = review.reviewed_by
+      LEFT JOIN nexus_record_assignments assignment
+        ON assignment.record_id = package.id
+       AND assignment.tenant_id = package.tenant_id
+       AND assignment.workspace_id = package.workspace_id
+       AND assignment.environment = package.environment
+       AND assignment.stage = 'HITS'
+       AND assignment.status IN ('PENDING_ACCEPTANCE','ACCEPTED','IN_PROGRESS','RETURNED')
+      LEFT JOIN application_users assignee ON assignee.id = assignment.assigned_to_user_id
       LEFT JOIN LATERAL (
         SELECT
           GREATEST(
@@ -337,13 +350,24 @@ export async function listHitsForReview(input: {
         AND package.workspace_id = $4::uuid
         AND package.environment = $5
         AND ($2::text IS NULL OR COALESCE(review.review_status, 'pending') = $2)
-      ORDER BY latest.created_at DESC
-      LIMIT $3
+      ORDER BY latest.created_at DESC, latest.id DESC
+      LIMIT $3 OFFSET $6
     `,
-    [input.principal.tenantId, input.status ?? null, limit, input.principal.workspaceId, input.principal.environment],
+    [input.principal.tenantId, input.status ?? null, limit, input.principal.workspaceId, input.principal.environment, Math.max(0, input.offset ?? 0)],
   );
 
-  return result.rows.map(mapWorklistRow);
+  return result.rows.map(row => ({
+    ...mapWorklistRow(row),
+    worklist_metadata: {
+      owner: row.owner_name ?? row.owner_id ?? undefined,
+      mine: row.owner_id === input.principal.userId,
+      authors: stringArray(row.article_identity?.authors),
+      source: stringValue(row.article_identity?.sourceKey) || stringValue(row.article_identity?.source),
+      sourceRecordId: stringValue(row.article_identity?.sourceRecordId) || undefined,
+      abstract: stringValue(row.article_identity?.abstractText) || undefined,
+      url: stringValue(row.article_identity?.landingUrl) || undefined,
+    },
+  }));
 }
 
 export async function saveHitsReview(input: {
