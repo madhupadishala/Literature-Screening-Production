@@ -41,7 +41,7 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       const all=new Map<string,ScreeningRecord>();
       let offset:number|null=0;
       while(offset!==null){
-        const response=await fetch("/api/literature/screening?view=comparison&limit=250&offset="+offset,{credentials:"same-origin",cache:"no-store",signal:controller.signal});
+        const response: Response=await fetch("/api/literature/screening?view=comparison&limit=250&offset="+offset,{credentials:"same-origin",cache:"no-store",signal:controller.signal});
         if(!response.ok)throw new Error("Screening retrieval failed");
         const body=await response.json();
         if(body.success!==true||!Array.isArray(body.data?.records))throw new Error("Invalid screening response");
@@ -49,7 +49,7 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
           if(typeof row.id!=="string"||typeof row.title!=="string"||!Array.isArray(row.fields)||!Array.isArray(row.evidence))throw new Error("Invalid screening record");
           all.set(row.id,row);
         }
-        const next=body.data.next;
+        const next: number | null=body.data.next;
         if(next!==null&&(!Number.isSafeInteger(next)||next<=offset))throw new Error("Invalid pagination");
         offset=next;
       }
