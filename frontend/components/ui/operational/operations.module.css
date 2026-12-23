@@ -69,3 +69,12 @@
 .assessmentTable .multi textarea {min-height:calc(2 * var(--nx-control));padding:3px var(--nx-gap)}
 .assessmentTable th button[data-variant] {min-height:20px;padding-inline:0;font-size:var(--nx-text-compact);white-space:normal;text-align:left;justify-content:flex-start}
 .assessmentScroll {scrollbar-width:thin}
+
+/* Compact assessment intelligence primitives. */
+.intelligenceProgress {display:flex;align-items:center;flex-wrap:wrap;gap:var(--nx-gap);font-size:var(--nx-text-compact);padding-block:var(--nx-gap)}
+.intelligenceProgress progress {width:100%;height:4px;accent-color:var(--nx-action)}
+.intelligenceEvidence {display:grid;gap:var(--nx-gap);padding:var(--nx-gap) var(--nx-inset);border-bottom:var(--nx-rule);font-size:var(--nx-text);overflow-wrap:anywhere}
+.intelligenceSource {white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--nx-text)}
+.intelligenceSource mark {background:#ffe17b;color:#171717}
+.intelligenceActions {position:sticky;bottom:0;z-index:2;display:flex;align-items:center;flex-wrap:wrap;gap:var(--nx-gap);padding:var(--nx-gap) var(--nx-inset);background:var(--nx-surface);border-top:var(--nx-rule)}
+.intelligenceActions>span {flex:1;min-width:0}
