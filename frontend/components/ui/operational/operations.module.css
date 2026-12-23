@@ -84,3 +84,14 @@
 .intelligenceWorkspace .intelligenceActions {flex:none;position:static}
 .intelligenceProgress {flex-wrap:nowrap;overflow:auto;white-space:nowrap;scrollbar-width:thin}
 .intelligenceProgress progress {width:48px;flex:none}
+
+/* Screening-only compact assessment rows. */
+.assessmentTable tr[data-compact="true"]>th,.assessmentTable tr[data-compact="true"]>td{padding:1px 3px;height:26px;vertical-align:middle}
+.qcGroup th{height:24px;background:#e5e5e5;text-align:left;padding:2px 4px}
+.qcFieldLabel,.qcInline{display:flex;align-items:center;gap:2px;min-width:0}
+.qcFieldLabel>button:first-child{min-width:0;white-space:normal;text-align:left;padding:0 2px;min-height:24px}
+.qcIcon{flex:none;width:22px;height:22px;border:1px solid transparent;background:transparent;color:inherit;cursor:pointer;padding:0;border-radius:0}
+.qcIcon[aria-pressed="true"]{color:#198038}.qcIcon:hover{border-color:currentColor}
+.qcEditor{min-width:0;width:100%;display:grid;gap:2px}
+.qcEditor input,.qcEditor select,.qcEditor textarea{font:inherit;min-width:0;width:100%;border:1px solid #b8b8b8;border-radius:0;padding:2px 3px;min-height:24px;background:var(--nx-surface,#fff);color:inherit}
+.qcEditor textarea{resize:vertical}.qcStructured{min-width:0;flex:1}.qcStructuredRow{display:grid;gap:2px;margin-bottom:2px}.qcStructured button{font:inherit;min-height:24px;border:1px solid #b8b8b8;border-radius:0;background:transparent;color:inherit}

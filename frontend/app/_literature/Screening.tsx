@@ -6,8 +6,9 @@ import { useTranslation } from "@/lib/i18n";
 import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Workspace";
 import { Button } from "@/components/ui/primitives/Button";
 import { Notice } from "@/components/ui/feedback/Feedback";
-import { Multiline, Tag, Select } from "@/components/ui/operational/Controls";
+import { Tag } from "@/components/ui/operational/Controls";
 import { Grid, type Column } from "@/components/ui/operational/Grid";
+import type { HumanAssessment, QCField } from "@/lib/literature/screening/screening-workflow-types";
 import { AssessmentProgress, AssessmentActions, AssessmentFieldLink, EvidenceRationale, EvidenceText } from "@/components/ui/operational/AssessmentIntelligence";
 import { SectionRibbon } from "@/components/ui/operational/SectionRibbon";
 import { AssessmentTable } from "@/components/ui/operational/AssessmentTable";
@@ -24,10 +25,42 @@ export type ScreeningRecord = {
   reviewVersion?: number;
   reviewStatus?: string;
   workflowState?: string;
+  humanAssessment?: HumanAssessment;
   revisions?: readonly AssessmentRevision[];
   fields: readonly { id: string; label: string; ai: string | null; human: string | null; evidenceIds: readonly string[]; rationale?: string | null; verified?: boolean }[];
   evidence: readonly { id: string; label: string; text: string; sourceUrl?: string }[];
 };
+
+type FieldKey=Exclude<keyof HumanAssessment,"schemaVersion">;
+const definitions:readonly {key:FieldKey;label:string;group:string;source:string;options?:readonly string[];multiple?:boolean;structured?:boolean}[]=[
+ {key:"articleType",label:"Article type",group:"Article-level assessment",source:"publication",options:["CASE_REPORT","CASE_SERIES","CLINICAL_TRIAL","OBSERVATIONAL_STUDY","REVIEW_ARTICLE","OTHER","UNRESOLVED"]},
+ {key:"suspectProducts",label:"Suspect products",group:"Article-level assessment",source:"product",multiple:true},
+ {key:"safetyInformation",label:"Safety information",group:"Article-level assessment",source:"event"},
+ {key:"countriesOfIncidence",label:"Country of incidence",group:"Article-level assessment",source:"country",multiple:true},
+ {key:"inclusionCriteria",label:"Inclusion criteria",group:"Article-level assessment",source:"inclusion",multiple:true},
+ {key:"exclusionReason",label:"Exclusion reason",group:"Article-level assessment",source:"exclusion",options:["NO_ADVERSE_EVENT","NON_MEDICAL","DUPLICATE","INSUFFICIENT_INFORMATION","OTHER","NOT_APPLICABLE"]},
+ {key:"specialSituations",label:"Special situations",group:"Article-level assessment",source:"special",multiple:true},
+ {key:"aggregateInclusion",label:"Aggregate inclusion",group:"Article-level assessment",source:"aggregate",options:["INCLUDE","EXCLUDE","UNRESOLVED"]},
+ {key:"fullTextRequired",label:"Full text required",group:"Article-level assessment",source:"full",options:["YES","NO","UNRESOLVED"]},
+ {key:"patients",label:"Patients",group:"Patient-level assessment",source:"patient",structured:true},
+ {key:"causality",label:"Causality",group:"Patient-level assessment",source:"causality",structured:true},
+ {key:"icsrValidity",label:"ICSR validity",group:"Patient-level assessment",source:"validity",structured:true},
+ {key:"screeningDecision",label:"Screening decision",group:"Final disposition",source:"decision",options:["INCLUDE","EXCLUDE","REVIEW"]},
+ {key:"qcRationale",label:"QC rationale",group:"Final disposition",source:"review-note"}
+];
+function initialAssessment(record:ScreeningRecord):HumanAssessment{
+ if(record.humanAssessment?.schemaVersion===1)return record.humanAssessment;
+ const result={schemaVersion:1} as HumanAssessment;
+ for(const d of definitions){
+ const field=record.fields.find(f=>f.id===d.source);
+ const raw=field?.human??null;
+ Object.assign(result,{[d.key]:{value:d.structured?null:d.multiple?(raw?[raw]:null):raw,verified:false,correctionReason:null}});
+ }
+ return result;
+}
+function displayValue(value:unknown):string|null{return value==null?null:typeof value==="string"?value:JSON.stringify(value);}
+function formatUtc(value:string){const date=new Date(value);return Number.isNaN(date.getTime())?value:date.toISOString().replace("T"," ").replace("Z"," UTC");}
+function revisionDisplay(r:AssessmentRevision){return {...r,timestamp:formatUtc(r.timestamp),previousValue:displayValue(r.previousValue),newValue:displayValue(r.newValue)};}
 
 export function Screening({ records: supplied }: { records?: readonly ScreeningRecord[] }) {
   const { t } = useTranslation();
@@ -37,7 +70,7 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
   const [selectedField,setSelectedField]=useState<string>();
   const [savedDrafts,setSavedDrafts]=useState<Record<string,string>>({});
   const [evidenceId, showEvidence] = useState<string>();
-  const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({});
+  const [drafts, setDrafts] = useState<Record<string, HumanAssessment>>({});
   const [loaded,setLoaded]=useState<readonly ScreeningRecord[]>();
   const [failed,setFailed]=useState(false);
   const [retry,setRetry]=useState(0);
@@ -87,18 +120,25 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
   if (!record) return <WorkspaceState state="empty">{t("screening.2")}</WorkspaceState>;
   const evidence = record.evidence.find(e => e.id === evidenceId);
   const draftKey=JSON.stringify([record.id,record.screeningResultId,record.reviewVersion]);
-  const draft = drafts[draftKey] ?? {};
+  const original=initialAssessment(record);
+  const draft = drafts[draftKey] ?? original;
   const focusedField=record.fields.find(f=>f.id===selectedField);
-  const corrected=record.fields.filter(f=>Object.hasOwn(draft,f.id)&&draft[f.id]!== (f.human??"")).length;
-  const reviewed=record.fields.filter(f=>f.verified===true&&!Object.hasOwn(draft,f.id)).length;
+  const corrected=definitions.filter(d=>JSON.stringify(draft[d.key].value)!==JSON.stringify(original[d.key].value)).length;
+  const reviewed=definitions.filter(d=>draft[d.key].verified).length;
   const draftSnapshot=JSON.stringify(draft);
   const editable=!!supplied||!!record.screeningResultId&&Number.isSafeInteger(record.reviewVersion)&&record.workflowState==="SCREENING_REVIEW";
-  const decision=draft.decision??record.fields.find(f=>f.id==="decision")?.human??"";
-  const comments=draft["review-note"]??record.fields.find(f=>f.id==="review-note")?.human??"";
-  function change(field:string,value:string){setDrafts(previous=>({...previous,[draftKey]:{...previous[draftKey],[field]:value}}));setMessage(undefined);}
-  async function submit(){
-    if(busy||!editable||supplied)return;
-    if(!["INCLUDE","EXCLUDE","REVIEW"].includes(decision)||comments.trim().length<3){setMessage("screening.validation");return;}
+  const decision=draft.screeningDecision.value??"REVIEW";
+  const comments=draft.qcRationale.value??"";
+  function update(key:FieldKey,patch:Partial<QCField<unknown>>){
+    setDrafts(old=>({...old,[draftKey]:{...(old[draftKey]??original),[key]:{...(old[draftKey]??original)[key],...patch}}}));
+  }
+  function change(key:FieldKey,value:unknown){update(key,{value,verified:false,correctionReason:null});}
+  async function submit(mode:"draft"|"submit"){
+    if(busy||!editable||message==="screening.conflict")return;
+    if(definitions.some(d=>JSON.stringify(draft[d.key].value)!==JSON.stringify(original[d.key].value)&&!draft[d.key].correctionReason?.trim())){setMessage("screening.validation");return;}
+    if(mode==="submit"&&(reviewed!==definitions.length||!draft.screeningDecision.value||comments.trim().length<3)){setMessage("screening.validation");return;}
+    if(supplied){setSavedDrafts(old=>({...old,[draftKey]:draftSnapshot}));setMessage("screening.saved");return;}
+    if(comments.trim().length<3){setMessage("screening.validation");return;}
     setBusy(true);setMessage(undefined);
     const lockUrl="/api/v1/screening/records/"+encodeURIComponent(record.id)+"/lock";
     let proof:{lock_token:string;fencing_token:string}|undefined;
@@ -108,7 +148,7 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       const body=await lock.json();
       if(body.success!==true||typeof body.data?.lock_token!=="string"||typeof body.data?.fencing_token!=="string")throw new Error("Invalid lease");
       proof={lock_token:body.data.lock_token,fencing_token:body.data.fencing_token};
-      const response=await fetch("/api/literature/screening",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"review",input:{packageId:record.id,screeningResultId:record.screeningResultId,expectedVersion:record.reviewVersion,finalDecision:decision,status:decision==="INCLUDE"?"approved":decision==="EXCLUDE"?"excluded":"flagged",comments:comments.trim(),...proof}})});
+      const response=await fetch("/api/literature/screening",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"review",input:{packageId:record.id,screeningResultId:record.screeningResultId,expectedVersion:record.reviewVersion,mode,humanAssessment:{...draft,qcRationale:{...draft.qcRationale,value:comments.trim()}},finalDecision:mode==="draft"?"REVIEW":decision,status:mode==="draft"?"pending":decision==="INCLUDE"?"approved":decision==="EXCLUDE"?"excluded":"flagged",comments:comments.trim(),...proof}})});
       const result=await response.json();
       if(!response.ok||result.success!==true){setMessage(response.status===409?"screening.conflict":response.status===423?"screening.lease":response.status===400?"screening.validation":"screening.saveError");return;}
       setDrafts(previous=>{const next={...previous};delete next[draftKey];return next;});
@@ -144,27 +184,35 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       <OperationalHeading>{record.title}</OperationalHeading>
       <FieldToolbar>{record.evidence.filter(e=>e.id==="abstract").map(e=><Button key={e.id} variant="ghost" onClick={()=>showEvidence(e.id)}>{e.label}</Button>)}<Tag>{t("screening.5",{version:record.aiVersion})}</Tag></FieldToolbar>
       <OperationalMeta>{supplied?"Synthetic preview · Local draft only · No backend writes":t("screening.editScope")}</OperationalMeta>
-      <AssessmentProgress total={record.fields.length} reviewed={reviewed} corrected={corrected}/>
+      <AssessmentProgress total={definitions.length} reviewed={reviewed} corrected={corrected}/>
       <SectionRibbon number="2.1" title="AI briefing" open={briefOpen} toggle={()=>setBriefOpen(v=>!v)}/>
       {briefOpen&&<OperationalMeta>{record.fields.find(f=>f.id==="decision")?.rationale??"No AI briefing supplied. Review the original assessment and linked source."}</OperationalMeta>}
       <OperationalMeta>{t("screening.reviewState",{status:record.reviewStatus??"—",version:record.reviewVersion??"—"})}</OperationalMeta>
-      <AssessmentTable label={t("screening.4")} fieldLabel={t("screening.7")} columns={[{id:"ai",label:t("screening.8")},{id:"human",label:t("screening.9")}]} rows={record.fields.map(field=>{
-        const value=draft[field.id]??field.human??"";
-        const canEdit=editable&&(field.id==="decision"||field.id==="review-note");
-        return {id:field.id,label:<><AssessmentFieldLink label={field.label} active={selectedField===field.id} onSelect={()=>{setSelectedField(field.id);showEvidence(field.evidenceIds.find(id=>record.evidence.some(e=>e.id===id)));}}/>{field.evidenceIds.map(id=>{
-          const item=record.evidence.find(e=>e.id===id);
-          return item?<div key={id}><Button variant="ghost" onClick={()=>{setSelectedField(field.id);showEvidence(id);}}>{item.label}</Button></div>:<div key={id}>{t("screening.10")}</div>;
-        })}</>,cells:[{content:field.ai??t("screening.11")},{editable:canEdit,content:<div>
-          {field.id==="decision"&&editable?<Select label={field.label} disabled={busy} value={decision} options={[{value:"",label:t("screening.choose")},"INCLUDE","EXCLUDE","REVIEW"]} onChange={e=>change("decision",e.target.value)}/>:field.id==="review-note"&&editable?<Multiline label={t("screening.12",{field:field.label})} disabled={busy} value={comments} onChange={e=>change(field.id,e.target.value)}/>:field.human??t("screening.11")}
-          {value!==(field.human??"")&&<Tag tone="warning">{t("screening.13")}</Tag>}
-        </div>} ]};
-      })}/>
+      <AssessmentTable label={t("screening.4")} fieldLabel={t("screening.7")} columns={[{id:"ai",label:t("screening.8")},{id:"human",label:t("screening.9")}]} rows={definitions.map(d=>{
+ const field=record.fields.find(f=>f.id===d.source);
+ const current=draft[d.key];
+ const changed=JSON.stringify(current.value)!==JSON.stringify(original[d.key].value);
+ const disabled=busy||!editable;
+ const options=d.options?[...new Set([...d.options,...(typeof current.value==="string"?[current.value]:[])])]:undefined;
+ const structured=d.structured&&Array.isArray(current.value)?current.value as unknown as Record<string,string|null>[]:[];
+ const keys=d.key==="patients"?["patientId","information","identifiability"]:d.key==="causality"?["patientId","productId","eventId","assessment"]:["patientId","assessment"];
+ return {id:d.key,group:d.group,label:<span className={shared.qcFieldLabel}><AssessmentFieldLink label={d.label} active={selectedField===d.source} onSelect={()=>{setSelectedField(d.source);showEvidence(field?.evidenceIds.find(id=>record.evidence.some(e=>e.id===id)));}}/>{field?.evidenceIds.map(id=>{const item=record.evidence.find(e=>e.id===id);return item?<button type="button" className={shared.qcIcon} key={id} title={item.label} aria-label={d.label+": "+item.label} onClick={()=>{setSelectedField(d.source);showEvidence(id);}}>▤</button>:null;})}</span>,cells:[{content:field?.ai??"Not supplied"},{editable:editable,content:<div className={shared.qcEditor}>
+ <div className={shared.qcInline}>
+ {d.structured?<div className={shared.qcStructured}>{structured.map((row,i)=><div key={i} className={shared.qcStructuredRow}>{keys.map(k=>k==="assessment"?<select key={k} aria-label={d.label+" "+k+" "+(i+1)} disabled={disabled} value={row[k]??""} onChange={e=>change(d.key,structured.map((v,j)=>j===i?{...v,[k]:e.target.value}:v))}><option value="">Select</option>{[...new Set([...(d.key==="causality"?["RELATED","NOT_RELATED","POSSIBLE","NOT_ASSESSABLE"]:["VALID","INVALID","UNRESOLVED"]),row[k]??""])].filter(Boolean).map(v=><option key={v}>{v}</option>)}</select>:<input key={k} aria-label={d.label+" "+k+" "+(i+1)} placeholder={k} disabled={disabled} value={row[k]??""} onChange={e=>change(d.key,structured.map((v,j)=>j===i?{...v,[k]:e.target.value}:v))}/>)}<button type="button" disabled={disabled} onClick={()=>change(d.key,structured.filter((_,j)=>j!==i))} aria-label="Remove entry">×</button></div>)}<button type="button" disabled={disabled} onClick={()=>change(d.key,[...structured,Object.fromEntries(keys.map(k=>[k,""]))])}>Add entry</button><button type="button" disabled={disabled} onClick={()=>change(d.key,null)}>Not reported</button></div>:
+ d.multiple?<input aria-label={d.label+" (comma-separated values)"} placeholder="Comma-separated values" disabled={disabled} value={Array.isArray(current.value)?current.value.join(","): ""} onChange={e=>change(d.key,e.target.value.split(","))}/>:
+ options?<select aria-label={d.label} disabled={disabled||(d.key==="exclusionReason"&&decision!=="EXCLUDE")} value={typeof current.value==="string"?current.value:""} onChange={e=>change(d.key,e.target.value||null)}><option value="">Not assessed</option>{options.map(v=><option key={v}>{v}</option>)}</select>:
+ d.key==="qcRationale"||d.key==="safetyInformation"?<textarea aria-label={d.label} disabled={disabled} rows={2} value={typeof current.value==="string"?current.value:""} onChange={e=>change(d.key,e.target.value)}/>:<input aria-label={d.label} disabled={disabled} value={typeof current.value==="string"?current.value:""} onChange={e=>change(d.key,e.target.value)}/>}
+ <button type="button" className={shared.qcIcon} aria-label={"Verify "+d.label} title={current.verified?"Verified":"Pending verification"} aria-pressed={current.verified} disabled={disabled||(changed&&!current.correctionReason?.trim())} onClick={()=>update(d.key,{verified:!current.verified})}>{current.verified?"✓":"○"}</button>
+ </div>
+ {(changed||current.correctionReason)&&<input aria-label={d.label+" correction reason"} placeholder="Correction reason" disabled={disabled} value={current.correctionReason??""} onChange={e=>update(d.key,{correctionReason:e.target.value,verified:false})}/>}
+ </div>}]};
+ })}/>
       {message&&<div role="status"><Notice>{t(message)}</Notice></div>}
       </div></div>
-      <AssessmentActions status={`${record.fields.length-reviewed} pending · ${savedDrafts[draftKey]===draftSnapshot?"Session draft saved":corrected?"Unsaved draft":"Draft"}`}>
-      <Button variant="secondary" disabled={busy||!editable} onClick={()=>setSavedDrafts(old=>({...old,[draftKey]:draftSnapshot}))}>Save session draft</Button>
-      <Button disabled={!!supplied||!editable||busy||message==="screening.conflict"} onClick={submit}>{t(busy?"screening.saving":"screening.14")}</Button>
-      <Button disabled={busy||!!supplied} onClick={()=>{setMessage(undefined);reload();}}>{t("screening.reload")}</Button>
+      <AssessmentActions status={`${definitions.length-reviewed} pending · ${savedDrafts[draftKey]===draftSnapshot?"Session draft saved":corrected?"Unsaved draft":"Draft"}`}>
+      <Button variant="secondary" disabled={busy||!editable} onClick={()=>void submit("draft")}>Save draft</Button>
+      <Button disabled={!!supplied||!editable||busy||reviewed!==definitions.length||message==="screening.conflict"} onClick={()=>void submit("submit")}>{t(busy?"screening.saving":"screening.14")}</Button>
+      <Button disabled={busy} onClick={()=>{setDrafts(old=>{const next={...old};delete next[draftKey];return next;});setMessage(undefined);if(!supplied)reload();}}>{t("screening.reload")}</Button>
       </AssessmentActions>
       </div>
     </> },
@@ -175,6 +223,6 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       {evidence.sourceUrl?.startsWith("https://")&&<a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}
       </div>:<WorkspaceState state="empty">{t("screening.17")}</WorkspaceState>}
     </> },
-    { name: t("screening.18"), collapsed: true, initialWidth: "25%", content: <RevisionHistory key={record.id} revisions={supplied?record.revisions:history?.id===record.id?history.revisions:undefined} loading={!supplied&&(history?.id!==record.id||(!history.revisions&&!history.failed))} failed={!supplied&&history?.id===record.id&&history.failed} onRetry={()=>{setHistory(undefined);setHistoryRetry(n=>n+1);}}/> }
+    { name: t("screening.18"), collapsed: true, initialWidth: "25%", content: <RevisionHistory key={record.id} revisions={(supplied?record.revisions:history?.id===record.id?history.revisions:undefined)?.map(revisionDisplay)} loading={!supplied&&(history?.id!==record.id||(!history.revisions&&!history.failed))} failed={!supplied&&history?.id===record.id&&history.failed} onRetry={()=>{setHistory(undefined);setHistoryRetry(n=>n+1);}}/> }
   ]}/>;
 }
