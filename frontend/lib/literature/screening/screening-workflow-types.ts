@@ -67,13 +67,43 @@ export interface SaveScreeningReviewInput {
   finalDecision: ScreeningDecision;
   comments: string;
   expectedVersion?: number;
+  mode?: "draft" | "submit";
+  humanAssessment?: HumanAssessment;
 }
 
 export interface ScreeningWorkflowMutation {
   packageId: string;
   screeningResultId: string;
+  mode?: "draft" | "submit";
+  humanAssessment?: HumanAssessment;
   workflowState: "SCREENING_REVIEW" | "SCREENING_COMPLETE" | "REVIEW_READY";
   reviewStatus: ScreeningReviewStatus;
   finalDecision: ScreeningDecision;
   reviewVersion: number;
+}
+
+export type QCField<T> = { value: T | null; verified: boolean; correctionReason: string | null };
+export type PatientAssessment = { patientId: string; information: string | null; identifiability: string | null };
+export interface HumanAssessment {
+ schemaVersion: 1;
+ articleType: QCField<string>;
+ suspectProducts: QCField<string[]>;
+ safetyInformation: QCField<string>;
+ countriesOfIncidence: QCField<string[]>;
+ inclusionCriteria: QCField<string[]>;
+ exclusionReason: QCField<string>;
+ specialSituations: QCField<string[]>;
+ aggregateInclusion: QCField<string>;
+ fullTextRequired: QCField<string>;
+ patients: QCField<PatientAssessment[]>;
+ causality: QCField<{patientId:string;productId:string;eventId:string;assessment:string}[]>;
+ icsrValidity: QCField<{patientId:string;assessment:string}[]>;
+ screeningDecision: QCField<ScreeningDecision>;
+ qcRationale: QCField<string>;
+}
+export interface FieldRevision {
+ screeningResultId:string; workspaceId:string; environment:string; revisionNumber:number;
+ fieldId:string; fieldLabel:string; previousValue:unknown; newValue:unknown;
+ previousVerified:boolean; newVerified:boolean; reason:string|null;
+ actor:{kind:"human";id:string;name:string}; timestamp:string; mode:"draft"|"submit";
 }

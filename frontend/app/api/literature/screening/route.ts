@@ -9,6 +9,7 @@ import {
   listScreeningComparison,
   listScreeningRevisions,
   saveScreeningReview,
+  validHumanAssessment,
 } from "@/lib/literature/screening/screening-workflow-service";
 import type {
   ExecuteScreeningInput,
@@ -99,6 +100,8 @@ export async function POST(request: NextRequest): Promise<Response> {
       PERMISSIONS.SCREENING_REVIEW,
       );
       if(!Number.isSafeInteger((body.input as SaveScreeningReviewInput).expectedVersion))return Response.json({success:false,error:"Expected review version required."},{status:400});
+      const review=body.input as SaveScreeningReviewInput;
+      if((review.mode!==undefined&&review.mode!=="draft"&&review.mode!=="submit")||(review.humanAssessment!==undefined&&!validHumanAssessment(review.humanAssessment)))return Response.json({success:false,error:"Invalid assessment or mode."},{status:400});
       const mutation = await saveScreeningReview({
         principal,
         review: body.input as SaveScreeningReviewInput & Partial<LeaseProof>,

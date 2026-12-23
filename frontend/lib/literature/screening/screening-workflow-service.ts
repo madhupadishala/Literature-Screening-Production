@@ -17,6 +17,8 @@ import type {
   ScreeningRequest,
 } from "./screening-types";
 import type {
+  HumanAssessment,
+  QCField,
   ExecuteScreeningInput,
   SaveScreeningReviewInput,
   ScreeningReviewStatus,
@@ -45,6 +47,7 @@ interface ScreeningQueueRow {
   final_decision: ScreeningDecision | null;
   review_version: number | null;
   comments: string | null;
+  human_assessment: HumanAssessment | null;
   reviewed_at: string | null;
   reviewed_by: string | null;
   intake_export_id: string | null;
@@ -271,6 +274,7 @@ function queueSql(): string {
       review.final_decision,
       review.review_version,
       review.comments,
+      review.human_assessment,
       review.reviewed_at,
       reviewer.display_name AS reviewed_by,
       intake.id AS intake_export_id,
@@ -349,7 +353,7 @@ function comparison(row: ScreeningQueueRow) {
   if(row.source_abstract) evidence.push({id:"abstract",label:"Source abstract",text:row.source_abstract});
   return {id:row.package_id,title:row.source_title||text(row.article_identity?.title,"—"),
     aiVersion:row.result_id ? [text(execution.model),String(row.result_version)].filter(Boolean).join(" / ") : "—",
-    fields,evidence,screeningResultId:row.result_id,reviewVersion:row.review_version??0,reviewStatus:row.review_status,workflowState:row.workflow_state};
+    humanAssessment:row.human_assessment,fields,evidence,screeningResultId:row.result_id,reviewVersion:row.review_version??0,reviewStatus:row.review_status,workflowState:row.workflow_state};
 }
 
 export async function listScreeningComparison(input:{principal:RequestPrincipal;limit:number;offset:number}) {
@@ -376,7 +380,7 @@ export async function listScreeningRevisions(principal:RequestPrincipal,packageI
     revisionNumber:a.details.revisionNumber,actor:a.details.actor,
     fieldId:a.details.fieldId,fieldLabel:a.details.fieldLabel,
     previousValue:a.details.previousValue,newValue:a.details.newValue,
-    reason:a.details.reason,status:a.details.status
+    reason:a.details.reason,status:a.details.status,previousVerified:a.details.previousVerified,newVerified:a.details.newVerified,mode:a.details.mode,screeningResultId:a.details.screeningResultId
   }));
 }
 
@@ -623,11 +627,52 @@ export async function executeScreening(input: {
   return mapQueueRow(await queueRow({ principal: input.principal, packageId: row.package_id }));
 }
 
+
+const assessmentKeys = ["articleType","suspectProducts","safetyInformation","countriesOfIncidence","inclusionCriteria","exclusionReason","specialSituations","aggregateInclusion","fullTextRequired","patients","causality","icsrValidity","screeningDecision","qcRationale"] as const;
+type AssessmentKey = typeof assessmentKeys[number];
+const arrayKeys = new Set<string>(["suspectProducts","countriesOfIncidence","inclusionCriteria","specialSituations"]);
+function validValue(key:AssessmentKey,v:unknown):boolean {
+ if(v===null)return true;
+ if(arrayKeys.has(key))return Array.isArray(v)&&v.every(x=>typeof x==="string");
+ if(key==="patients"||key==="causality"||key==="icsrValidity"){
+  if(!Array.isArray(v))return false;
+  return v.every(x=>isRecord(x)&&typeof x.patientId==="string"&&x.patientId.trim().length>0&&
+   (key==="patients"?Object.keys(x).every(k=>["patientId","information","identifiability"].includes(k))&&[x.information,x.identifiability].every(y=>y===null||typeof y==="string"):
+   typeof x.assessment==="string"&&(key==="icsrValidity"?Object.keys(x).every(k=>["patientId","assessment"].includes(k)):typeof x.productId==="string"&&typeof x.eventId==="string"&&Object.keys(x).every(k=>["patientId","productId","eventId","assessment"].includes(k)))));
+ }
+ return typeof v==="string"&&(key!=="screeningDecision"||["INCLUDE","EXCLUDE","REVIEW"].includes(v));
+}
+export function validHumanAssessment(v:unknown):v is HumanAssessment {
+ return isRecord(v)&&v.schemaVersion===1&&Object.keys(v).length===assessmentKeys.length+1&&assessmentKeys.every(k=>{
+  const f=v[k];return isRecord(f)&&Object.keys(f).length===3&&validValue(k,f.value)&&typeof f.verified==="boolean"&&(f.correctionReason===null||typeof f.correctionReason==="string");
+ });
+}
+function canonical(v:unknown):string {
+ if(Array.isArray(v))return "["+v.map(canonical).join(",")+"]";
+ if(isRecord(v))return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canonical(v[k])).join(",")+"}";
+ return JSON.stringify(v)??"null";
+}
+function normalizeAssessment(next:HumanAssessment,previous:unknown):HumanAssessment {
+ const old=recordValue(previous);
+ const result={schemaVersion:1} as HumanAssessment;
+ for(const k of assessmentKeys){
+  const field=next[k] as QCField<unknown>;
+  const prior=recordValue(old[k]);
+  const changed=!Object.hasOwn(prior,"value")||canonical(prior.value)!==canonical(field.value);
+  if(changed&&Object.hasOwn(prior,"value")&&!field.correctionReason?.trim())throw new LeaseError(400,"CORRECTION_REASON_REQUIRED","Correction reason required for "+k);
+  Object.assign(result,{[k]:{value:field.value,verified:changed?false:field.verified,correctionReason:field.correctionReason?.trim()||null}});
+ }
+ return result;
+}
+
 export async function saveScreeningReview(input: {
   principal: RequestPrincipal;
   review: SaveScreeningReviewInput & Partial<LeaseProof>;
 }): Promise<ScreeningWorkflowMutation> {
   const review = input.review;
+  const draft=review.mode==="draft";
+  if(review.mode!==undefined&&review.mode!=="draft"&&review.mode!=="submit")throw new LeaseError(400,"INVALID_MODE","Invalid review mode.");
+  if(review.humanAssessment!==undefined&&!validHumanAssessment(review.humanAssessment))throw new LeaseError(400,"INVALID_ASSESSMENT","Invalid human assessment.");
   if (!review.packageId?.trim() || !review.screeningResultId?.trim()) {
     throw new Error("packageId and screeningResultId are required.");
   }
@@ -650,7 +695,7 @@ export async function saveScreeningReview(input: {
     throw new Error("Pending or flagged Screening review must remain REVIEW.");
   }
   const workflowState =
-    review.status === "approved"
+    draft ? "SCREENING_REVIEW" : review.status === "approved"
       ? "REVIEW_READY"
       : review.status === "excluded"
         ? "SCREENING_COMPLETE"
@@ -676,7 +721,8 @@ export async function saveScreeningReview(input: {
     );
     if (!target.rows[0]) throw new LeaseError(409,"STALE_RESULT","Screening result is no longer available for QC.");
 
-    if (review.status === "approved" && review.finalDecision === "INCLUDE") {
+    // Follow-up: reconcile this eligibility gate with Human QC; it currently reads stored AI assessments.
+    if (!draft && review.status === "approved" && review.finalDecision === "INCLUDE") {
       const storedPayload = recordValue(target.rows[0].result_payload);
       const storedResult = recordValue(storedPayload.result);
       const companyAssessments = Array.isArray(storedResult.companySuspectAssessments)
@@ -690,8 +736,8 @@ export async function saveScreeningReview(input: {
       }
     }
 
-    const existing = await client.query<{ review_version: number;final_decision:string;comments:string|null;review_status:string }>(
-      `SELECT review_version,final_decision,comments,review_status FROM screening_reviews
+    const existing = await client.query<{ review_version: number;final_decision:string;comments:string|null;review_status:string;human_assessment:unknown }>(
+      `SELECT review_version,final_decision,comments,review_status,human_assessment FROM screening_reviews
        WHERE tenant_id = $1 AND package_id = $2 AND screening_result_id = $3
        FOR UPDATE`,
       [input.principal.tenantId, review.packageId, review.screeningResultId],
@@ -702,13 +748,18 @@ export async function saveScreeningReview(input: {
         `Screening review version conflict. Expected ${review.expectedVersion}, current version is ${currentVersion}.`,
       );
     }
+    const priorAssessment=existing.rows[0]?.human_assessment;
+    const assessment=review.humanAssessment?normalizeAssessment(review.humanAssessment,priorAssessment):undefined;
+    if(!draft&&((assessment&&assessmentKeys.some(k=>!assessment[k].verified))||(!assessment&&Object.keys(recordValue(priorAssessment)).length>0)))throw new LeaseError(409,"VERIFICATION_REQUIRED","Explicit verification of all assessment fields is required.");
+    if(assessment&&!draft&&(assessment.screeningDecision.value!==review.finalDecision||assessment.qcRationale.value!==review.comments.trim()))throw new LeaseError(400,"ASSESSMENT_MISMATCH","Assessment disposition and rationale must match review.");
     const saved = await client.query<{ review_version: number }>(
       `INSERT INTO screening_reviews (
          tenant_id, package_id, screening_result_id, review_status,
-         final_decision, comments, reviewed_by, reviewed_at, review_version
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, now(), 1)
+         final_decision, comments, reviewed_by, reviewed_at, review_version, human_assessment
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, now(), 1, COALESCE($8::jsonb,'{}'::jsonb))
        ON CONFLICT (tenant_id, package_id, screening_result_id)
        DO UPDATE SET
+         human_assessment = COALESCE($8::jsonb,screening_reviews.human_assessment),
          review_status = EXCLUDED.review_status,
          final_decision = EXCLUDED.final_decision,
          comments = EXCLUDED.comments,
@@ -721,12 +772,14 @@ export async function saveScreeningReview(input: {
         input.principal.tenantId,
         review.packageId,
         review.screeningResultId,
-        review.status,
-        review.finalDecision,
+        draft ? "pending" : review.status,
+        draft ? "REVIEW" : review.finalDecision,
         review.comments.trim(),
         input.principal.userId,
+        assessment?JSON.stringify(assessment):null,
       ],
     );
+    if(!draft){
     await client.query(
       `UPDATE literature_packages SET status = $3, updated_at = now()
        WHERE id = $1 AND tenant_id = $2`,
@@ -792,6 +845,7 @@ export async function saveScreeningReview(input: {
       );
     }
 
+    }
     await client.query(
       `INSERT INTO audit_events (
          tenant_id, package_id, actor_id, event_type,
@@ -814,10 +868,27 @@ export async function saveScreeningReview(input: {
     );
     const previous=existing.rows[0];
     const actor=await client.query<{display_name:string}>(`SELECT display_name FROM application_users WHERE id=$1`,[input.principal.userId]);
+    if(assessment){
+      for(const key of assessmentKeys){
+        const old=recordValue(recordValue(priorAssessment)[key]);
+        const next=assessment[key];
+        if(canonical(old.value)===canonical(next.value)&&(old.verified===true)===next.verified&&old.correctionReason===next.correctionReason)continue;
+        await client.query(`INSERT INTO audit_events(tenant_id,package_id,actor_id,event_type,event_category,outcome,details)
+          VALUES($1,$2,$3,'SCREENING_FIELD_REVISION','LITERATURE_SCREENING','success',$4::jsonb)`,
+          [input.principal.tenantId,review.packageId,input.principal.userId,JSON.stringify({
+            workspaceId:input.principal.workspaceId,environment:input.principal.environment,
+            screeningResultId:review.screeningResultId,revisionNumber:saved.rows[0].review_version,
+            actor:{kind:"human",id:input.principal.userId,name:actor.rows[0]?.display_name||input.principal.userId},
+            fieldId:key,fieldLabel:key,previousValue:old.value??null,newValue:next.value,
+            previousVerified:old.verified===true,newVerified:next.verified,reason:next.correctionReason,
+            timestamp:new Date().toISOString(),mode:draft?"draft":"submit"
+          })]);
+      }
+    }
     for(const [fieldId,fieldLabel,previousValue,newValue] of [
-      ["decision","Screening decision",previous?.final_decision??null,review.finalDecision],
+      ["decision","Screening decision",previous?.final_decision??null,draft?"REVIEW":review.finalDecision],
       ["review-note","Human review rationale",previous?.comments??null,review.comments.trim()],
-      ["status","Review status",previous?.review_status??null,review.status],
+      ["status","Review status",previous?.review_status??null,draft?"pending":review.status],
     ]){
       if(previousValue===newValue)continue;
       await client.query(`INSERT INTO audit_events(tenant_id,package_id,actor_id,event_type,event_category,outcome,details)
@@ -835,9 +906,11 @@ export async function saveScreeningReview(input: {
       packageId: review.packageId,
       screeningResultId: review.screeningResultId,
       workflowState,
-      reviewStatus: review.status,
-      finalDecision: review.finalDecision,
+      reviewStatus: draft?"pending":review.status,
+      finalDecision: draft?"REVIEW":review.finalDecision,
       reviewVersion: saved.rows[0].review_version,
+      mode:draft?"draft":"submit",
+      humanAssessment:assessment,
     };
   } catch (error) {
     await client.query("ROLLBACK");
