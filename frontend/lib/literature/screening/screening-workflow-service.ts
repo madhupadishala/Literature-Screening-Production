@@ -659,7 +659,7 @@ function normalizeAssessment(next:HumanAssessment,previous:unknown):HumanAssessm
   const field=next[k] as QCField<unknown>;
   const prior=recordValue(old[k]);
   const changed=!Object.hasOwn(prior,"value")||canonical(prior.value)!==canonical(field.value);
-  if(changed&&Object.hasOwn(prior,"value")&&!field.correctionReason?.trim())throw new LeaseError(400,"CORRECTION_REASON_REQUIRED","Correction reason required for "+k);
+  if(changed&&Object.hasOwn(prior,"value")&&!field.correctionReason?.trim())throw new LeaseError(409,"CORRECTION_REASON_REQUIRED","Correction reason required for "+k);
   Object.assign(result,{[k]:{value:field.value,verified:changed?false:field.verified,correctionReason:field.correctionReason?.trim()||null}});
  }
  return result;
@@ -671,8 +671,8 @@ export async function saveScreeningReview(input: {
 }): Promise<ScreeningWorkflowMutation> {
   const review = input.review;
   const draft=review.mode==="draft";
-  if(review.mode!==undefined&&review.mode!=="draft"&&review.mode!=="submit")throw new LeaseError(400,"INVALID_MODE","Invalid review mode.");
-  if(review.humanAssessment!==undefined&&!validHumanAssessment(review.humanAssessment))throw new LeaseError(400,"INVALID_ASSESSMENT","Invalid human assessment.");
+  if(review.mode!==undefined&&review.mode!=="draft"&&review.mode!=="submit")throw new LeaseError(409,"INVALID_MODE","Invalid review mode.");
+  if(review.humanAssessment!==undefined&&!validHumanAssessment(review.humanAssessment))throw new LeaseError(409,"INVALID_ASSESSMENT","Invalid human assessment.");
   if (!review.packageId?.trim() || !review.screeningResultId?.trim()) {
     throw new Error("packageId and screeningResultId are required.");
   }
@@ -751,7 +751,7 @@ export async function saveScreeningReview(input: {
     const priorAssessment=existing.rows[0]?.human_assessment;
     const assessment=review.humanAssessment?normalizeAssessment(review.humanAssessment,priorAssessment):undefined;
     if(!draft&&((assessment&&assessmentKeys.some(k=>!assessment[k].verified))||(!assessment&&Object.keys(recordValue(priorAssessment)).length>0)))throw new LeaseError(409,"VERIFICATION_REQUIRED","Explicit verification of all assessment fields is required.");
-    if(assessment&&!draft&&(assessment.screeningDecision.value!==review.finalDecision||assessment.qcRationale.value!==review.comments.trim()))throw new LeaseError(400,"ASSESSMENT_MISMATCH","Assessment disposition and rationale must match review.");
+    if(assessment&&!draft&&(assessment.screeningDecision.value!==review.finalDecision||assessment.qcRationale.value!==review.comments.trim()))throw new LeaseError(409,"ASSESSMENT_MISMATCH","Assessment disposition and rationale must match review.");
     const saved = await client.query<{ review_version: number }>(
       `INSERT INTO screening_reviews (
          tenant_id, package_id, screening_result_id, review_status,
