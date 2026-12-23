@@ -39,14 +39,16 @@ type Props<T>={
  selection?:{ids:Set<string>;eligible:(r:T)=>boolean;change:(ids:Set<string>)=>void};
  sort?:{key:string;desc:boolean;change:(key:string)=>void};
  page?:{offset:number;total:number;size:number;change:(offset:number)=>void};
+ activeRowId?:string;onRowSelect?:(row:T)=>void;rowSelectionDisabled?:boolean;
  resetKey?:string;rowHeight?:number;step?:number;actionsWidth?:number;
 };
-export function Grid<T extends {readonly id:string}>({label,rows,columns,commands,message,selection,sort,page,resetKey,rowHeight=30,step=180,actionsWidth=42}:Props<T>){
+export function Grid<T extends {readonly id:string}>({label,rows,columns,commands,message,selection,sort,page,activeRowId,onRowSelect,rowSelectionDisabled,resetKey,rowHeight=30,step=180,actionsWidth=42}:Props<T>){
  const ref=useRef<HTMLDivElement>(null);
  const range=useRef<HTMLInputElement>(null);
  const [box,measure]=useState({w:0,h:0});
  const [start,scroll]=useState(0);
  const [focus,select]=useState("");
+ function activate(row:T){if(rowSelectionDisabled)return;select(row.id);onRowSelect?.(row)}
  const [menu,popup]=useState<Target>();
  const [widths,resize]=useState<Record<string,number>>({});
  const [tip,hint]=useState<{x:number;y:number;text:string}>();
@@ -116,17 +118,17 @@ export function Grid<T extends {readonly id:string}>({label,rows,columns,command
  {rows.slice(first,end).map((r,i)=>{
   const index=i+first;
   return <tr key={r.id} data-id={r.id} aria-rowindex={index+2+(page?.offset??0)}
-   data-active={focus===r.id||selection?.ids.has(r.id)} tabIndex={focus===r.id||(!focusVisible&&index===first)?0:-1}
-   onClick={()=>select(r.id)} onContextMenu={e=>{e.preventDefault();open(r.id,e.currentTarget,e.clientX,e.clientY)}}
+   data-active={(activeRowId===undefined?focus===r.id:activeRowId===r.id)||selection?.ids.has(r.id)} tabIndex={focus===r.id||(!focusVisible&&index===first)?0:-1}
+   onClick={e=>{if(!(e.target instanceof Element)||!e.target.closest("button,input"))activate(r)}} onContextMenu={e=>{e.preventDefault();open(r.id,e.currentTarget,e.clientX,e.clientY)}}
    onKeyDown={e=>{
     if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")){e.preventDefault();open(r.id,e.currentTarget);return}
     if(e.key==="Escape")hint(undefined);
     if(e.target instanceof HTMLButtonElement||e.target instanceof HTMLInputElement)return;
-    if(e.key==="Enter"||e.key===" "){e.preventDefault();select(r.id)}
+    if(e.key==="Enter"||e.key===" "){e.preventDefault();activate(r)}
     if(["ArrowDown","ArrowUp","Home","End"].includes(e.key)){
       e.preventDefault();const n=e.key==="Home"?0:e.key==="End"?rows.length-1:index+(e.key==="ArrowDown"?1:-1);
       if(!rows[n])return;
-      select(rows[n].id);const el=ref.current!;
+      activate(rows[n]);const el=ref.current!;
       if(n*height<el.scrollTop)el.scrollTop=n*height;
       if((n+2)*height>el.clientHeight+el.scrollTop)el.scrollTop=(n+2)*height-el.clientHeight;
       requestAnimationFrame(()=>el.querySelector<HTMLElement>('tr[data-id="'+CSS.escape(rows[n].id)+'"]')?.focus({preventScroll:true}))

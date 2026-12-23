@@ -7,8 +7,7 @@ import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Worksp
 import { Button } from "@/components/ui/primitives/Button";
 import { Notice } from "@/components/ui/feedback/Feedback";
 import { Multiline, Tag, Select } from "@/components/ui/operational/Controls";
-import { SectionRibbon } from "@/components/ui/operational/SectionRibbon";
-import { Worklist } from "@/components/ui/operational/Worklist";
+import { Grid, type Column } from "@/components/ui/operational/Grid";
 import { AssessmentTable } from "@/components/ui/operational/AssessmentTable";
 import { OperationalHeading, OperationalBody, OperationalMeta } from "@/components/ui/operational/OperationalTypography";
 import { FieldToolbar } from "@/components/ui/operational/FieldLayout";
@@ -31,6 +30,7 @@ export type ScreeningRecord = {
 export function Screening({ records: supplied }: { records?: readonly ScreeningRecord[] }) {
   const { t } = useTranslation();
   const [selected, select] = useState<string>();
+  const [sort,setSort]=useState({key:"title",desc:false});
   const [evidenceId, showEvidence] = useState<string>();
   const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({});
   const [loaded,setLoaded]=useState<readonly ScreeningRecord[]>();
@@ -110,16 +110,25 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       setBusy(false);
     }
   }
+  function selectRecord(id:string){
+    if(busy)return;
+    select(id);if(id!==record.id)setHistory(undefined);showEvidence(undefined);setMessage(undefined);
+  }
+  const columns:Column<ScreeningRecord>[]=[
+    {key:"id",label:"Record ID",width:110,pin:true,sortable:true,text:r=>r.id},
+    {key:"title",label:"Article title",width:300,sortable:true,text:r=>r.title},
+    {key:"status",label:"QC status",width:120,sortable:true,text:r=>r.reviewStatus??"—"},
+    {key:"decision",label:"AI decision",width:120,sortable:true,text:r=>r.fields.find(f=>f.id==="decision")?.ai??"—"},
+    {key:"version",label:"AI version",width:120,sortable:true,text:r=>r.aiVersion}
+  ];
+  const sortColumn=columns.find(c=>c.key===sort.key)??columns[1];
+  const ordered=[...records].sort((a,b)=>(sort.desc?-1:1)*sortColumn.text(a).localeCompare(sortColumn.text(b),undefined,{numeric:true})||a.id.localeCompare(b.id));
   return <WorkspaceContainer panels={[
-    { name: t("screening.3"), initialWidth: "23%", content: <>
-      <SectionRibbon number="1" title={t("screening.3")}/>
-      <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
-        <Worklist label={t("screening.3")} records={records.map(r=>({id:r.id,label:r.title}))} selectedId={record.id}
-          onSelect={id=>{if(busy)return;select(id);if(id!==record.id)setHistory(undefined);showEvidence(undefined);setMessage(undefined);}}/>
-      </fieldset>
-    </> },
+    { name: t("screening.3"), initialWidth: "23%", content: <Grid label={t("screening.3")} rows={ordered} columns={columns}
+      activeRowId={record.id} rowSelectionDisabled={busy} onRowSelect={r=>selectRecord(r.id)}
+      sort={{...sort,change:key=>setSort(old=>({key,desc:old.key===key&&!old.desc}))}}
+      commands={r=>[{label:t("screening.4"),run:()=>selectRecord(r.id),reason:busy?t("screening.saving"):undefined},...r.evidence.filter(e=>e.id==="abstract").map(e=>({label:e.label,reason:busy?t("screening.saving"):undefined,run:()=>{selectRecord(r.id);showEvidence(e.id);}}))]}/> },
     { name: t("screening.4"), initialWidth: "46.2%", content: <>
-      <SectionRibbon number="2" title={t("screening.4")}/>
       <div className={shared.body}>
       <OperationalHeading>{record.title}</OperationalHeading>
       <FieldToolbar>{record.evidence.filter(e=>e.id==="abstract").map(e=><Button key={e.id} variant="ghost" onClick={()=>showEvidence(e.id)}>{e.label}</Button>)}<Tag>{t("screening.5",{version:record.aiVersion})}</Tag></FieldToolbar>
@@ -144,7 +153,6 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       </div>
     </> },
     { name: t("screening.15"), content: <>
-      <SectionRibbon number="3" title={t("screening.15")}/>
       {evidence?<div className={shared.body}>
       <OperationalHeading level={3}>{evidence.label}</OperationalHeading><div style={{whiteSpace:"pre-wrap"}}><OperationalBody>{evidence.text}</OperationalBody></div>
       {evidence.sourceUrl?.startsWith("https://")&&<a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}
