@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/primitives/Button";
 import { Notice } from "@/components/ui/feedback/Feedback";
 import { Multiline, Tag, Select } from "@/components/ui/operational/Controls";
 import { Grid, type Column } from "@/components/ui/operational/Grid";
+import { AssessmentProgress, AssessmentActions, AssessmentFieldLink, EvidenceRationale, EvidenceText } from "@/components/ui/operational/AssessmentIntelligence";
+import { SectionRibbon } from "@/components/ui/operational/SectionRibbon";
 import { AssessmentTable } from "@/components/ui/operational/AssessmentTable";
-import { OperationalHeading, OperationalBody, OperationalMeta } from "@/components/ui/operational/OperationalTypography";
+import { OperationalHeading, OperationalMeta } from "@/components/ui/operational/OperationalTypography";
 import { FieldToolbar } from "@/components/ui/operational/FieldLayout";
 import shared from "@/components/ui/operational/operations.module.css";
 import { RevisionHistory, type AssessmentRevision } from "@/components/ui/operational/RevisionHistory";
@@ -23,7 +25,7 @@ export type ScreeningRecord = {
   reviewStatus?: string;
   workflowState?: string;
   revisions?: readonly AssessmentRevision[];
-  fields: readonly { id: string; label: string; ai: string | null; human: string | null; evidenceIds: readonly string[] }[];
+  fields: readonly { id: string; label: string; ai: string | null; human: string | null; evidenceIds: readonly string[]; rationale?: string | null; verified?: boolean }[];
   evidence: readonly { id: string; label: string; text: string; sourceUrl?: string }[];
 };
 
@@ -31,6 +33,9 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
   const { t } = useTranslation();
   const [selected, select] = useState<string>();
   const [sort,setSort]=useState({key:"title",desc:false});
+  const [briefOpen,setBriefOpen]=useState(false);
+  const [selectedField,setSelectedField]=useState<string>();
+  const [savedDrafts,setSavedDrafts]=useState<Record<string,string>>({});
   const [evidenceId, showEvidence] = useState<string>();
   const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({});
   const [loaded,setLoaded]=useState<readonly ScreeningRecord[]>();
@@ -83,6 +88,10 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
   const evidence = record.evidence.find(e => e.id === evidenceId);
   const draftKey=JSON.stringify([record.id,record.screeningResultId,record.reviewVersion]);
   const draft = drafts[draftKey] ?? {};
+  const focusedField=record.fields.find(f=>f.id===selectedField);
+  const corrected=record.fields.filter(f=>Object.hasOwn(draft,f.id)&&draft[f.id]!== (f.human??"")).length;
+  const reviewed=record.fields.filter(f=>f.verified===true&&!Object.hasOwn(draft,f.id)).length;
+  const draftSnapshot=JSON.stringify(draft);
   const editable=!!supplied||!!record.screeningResultId&&Number.isSafeInteger(record.reviewVersion)&&record.workflowState==="SCREENING_REVIEW";
   const decision=draft.decision??record.fields.find(f=>f.id==="decision")?.human??"";
   const comments=draft["review-note"]??record.fields.find(f=>f.id==="review-note")?.human??"";
@@ -112,7 +121,7 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
   }
   function selectRecord(id:string){
     if(busy)return;
-    select(id);if(id!==record.id)setHistory(undefined);showEvidence(undefined);setMessage(undefined);
+    select(id);if(id!==record.id)setHistory(undefined);showEvidence(undefined);setSelectedField(undefined);setMessage(undefined);
   }
   const columns:Column<ScreeningRecord>[]=[
     {key:"id",label:"Record ID",width:110,pin:true,sortable:true,text:r=>r.id},
@@ -129,32 +138,40 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       sort={{...sort,change:key=>setSort(old=>({key,desc:old.key===key&&!old.desc}))}}
       commands={r=>[{label:t("screening.4"),run:()=>selectRecord(r.id),reason:busy?t("screening.saving"):undefined},...r.evidence.filter(e=>e.id==="abstract").map(e=>({label:e.label,reason:busy?t("screening.saving"):undefined,run:()=>{selectRecord(r.id);showEvidence(e.id);}}))]}/> },
     { name: t("screening.4"), initialWidth: "46.2%", content: <>
+      <div className={shared.intelligenceWorkspace}>
+      <div className={shared.intelligenceContent}>
       <div className={shared.body}>
       <OperationalHeading>{record.title}</OperationalHeading>
       <FieldToolbar>{record.evidence.filter(e=>e.id==="abstract").map(e=><Button key={e.id} variant="ghost" onClick={()=>showEvidence(e.id)}>{e.label}</Button>)}<Tag>{t("screening.5",{version:record.aiVersion})}</Tag></FieldToolbar>
-      <Notice>{supplied?"Synthetic QC draft only — changes are local and cannot be submitted.":t("screening.editScope")}</Notice>
+      <OperationalMeta>{supplied?"Synthetic preview · Local draft only · No backend writes":t("screening.editScope")}</OperationalMeta>
+      <AssessmentProgress total={record.fields.length} reviewed={reviewed} corrected={corrected}/>
+      <SectionRibbon number="2.1" title="AI briefing" open={briefOpen} toggle={()=>setBriefOpen(v=>!v)}/>
+      {briefOpen&&<OperationalMeta>{record.fields.find(f=>f.id==="decision")?.rationale??"No AI briefing supplied. Review the original assessment and linked source."}</OperationalMeta>}
       <OperationalMeta>{t("screening.reviewState",{status:record.reviewStatus??"—",version:record.reviewVersion??"—"})}</OperationalMeta>
       <AssessmentTable label={t("screening.4")} fieldLabel={t("screening.7")} columns={[{id:"ai",label:t("screening.8")},{id:"human",label:t("screening.9")}]} rows={record.fields.map(field=>{
         const value=draft[field.id]??field.human??"";
         const canEdit=editable&&(field.id==="decision"||field.id==="review-note");
-        return {id:field.id,label:<>{field.label}{field.evidenceIds.map(id=>{
+        return {id:field.id,label:<><AssessmentFieldLink label={field.label} active={selectedField===field.id} onSelect={()=>{setSelectedField(field.id);showEvidence(field.evidenceIds.find(id=>record.evidence.some(e=>e.id===id)));}}/>{field.evidenceIds.map(id=>{
           const item=record.evidence.find(e=>e.id===id);
-          return item?<div key={id}><Button variant="ghost" onClick={()=>showEvidence(id)}>{item.label}</Button></div>:<div key={id}>{t("screening.10")}</div>;
+          return item?<div key={id}><Button variant="ghost" onClick={()=>{setSelectedField(field.id);showEvidence(id);}}>{item.label}</Button></div>:<div key={id}>{t("screening.10")}</div>;
         })}</>,cells:[{content:field.ai??t("screening.11")},{editable:canEdit,content:<div>
           {field.id==="decision"&&editable?<Select label={field.label} disabled={busy} value={decision} options={[{value:"",label:t("screening.choose")},"INCLUDE","EXCLUDE","REVIEW"]} onChange={e=>change("decision",e.target.value)}/>:field.id==="review-note"&&editable?<Multiline label={t("screening.12",{field:field.label})} disabled={busy} value={comments} onChange={e=>change(field.id,e.target.value)}/>:field.human??t("screening.11")}
           {value!==(field.human??"")&&<Tag tone="warning">{t("screening.13")}</Tag>}
         </div>} ]};
       })}/>
       {message&&<div role="status"><Notice>{t(message)}</Notice></div>}
-      <FieldToolbar>
+      </div></div>
+      <AssessmentActions status={`${record.fields.length-reviewed} pending · ${savedDrafts[draftKey]===draftSnapshot?"Session draft saved":corrected?"Unsaved draft":"Draft"}`}>
+      <Button variant="secondary" disabled={busy||!editable} onClick={()=>setSavedDrafts(old=>({...old,[draftKey]:draftSnapshot}))}>Save session draft</Button>
       <Button disabled={!!supplied||!editable||busy||message==="screening.conflict"} onClick={submit}>{t(busy?"screening.saving":"screening.14")}</Button>
       <Button disabled={busy||!!supplied} onClick={()=>{setMessage(undefined);reload();}}>{t("screening.reload")}</Button>
-      </FieldToolbar>
+      </AssessmentActions>
       </div>
     </> },
     { name: t("screening.15"), content: <>
+      {focusedField&&<EvidenceRationale field={focusedField.label} decision={focusedField.ai} rationale={focusedField.rationale}/>}
       {evidence?<div className={shared.body}>
-      <OperationalHeading level={3}>{evidence.label}</OperationalHeading><div style={{whiteSpace:"pre-wrap"}}><OperationalBody>{evidence.text}</OperationalBody></div>
+      <OperationalHeading level={3}>{evidence.label}</OperationalHeading><EvidenceText text={evidence.text}/>
       {evidence.sourceUrl?.startsWith("https://")&&<a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}
       </div>:<WorkspaceState state="empty">{t("screening.17")}</WorkspaceState>}
     </> },

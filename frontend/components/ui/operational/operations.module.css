@@ -78,3 +78,9 @@
 .intelligenceSource mark {background:#ffe17b;color:#171717}
 .intelligenceActions {position:sticky;bottom:0;z-index:2;display:flex;align-items:center;flex-wrap:wrap;gap:var(--nx-gap);padding:var(--nx-gap) var(--nx-inset);background:var(--nx-surface);border-top:var(--nx-rule)}
 .intelligenceActions>span {flex:1;min-width:0}
+
+.intelligenceWorkspace {display:flex;flex-direction:column;height:100%;min-height:0;min-width:0}
+.intelligenceContent {flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.intelligenceWorkspace .intelligenceActions {flex:none;position:static}
+.intelligenceProgress {flex-wrap:nowrap;overflow:auto;white-space:nowrap;scrollbar-width:thin}
+.intelligenceProgress progress {width:48px;flex:none}
