@@ -13,7 +13,6 @@ import { VerificationControl, EvidenceIcon, AssessmentProgress, AssessmentAction
 import { SectionRibbon } from "@/components/ui/operational/SectionRibbon";
 import { AssessmentTable } from "@/components/ui/operational/AssessmentTable";
 import { OperationalHeading, OperationalMeta } from "@/components/ui/operational/OperationalTypography";
-import { FieldToolbar } from "@/components/ui/operational/FieldLayout";
 import shared from "@/components/ui/operational/operations.module.css";
 import { RevisionHistory, type AssessmentRevision } from "@/components/ui/operational/RevisionHistory";
 
@@ -179,16 +178,16 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       commands={r=>[{label:t("screening.4"),run:()=>selectRecord(r.id),reason:busy?t("screening.saving"):undefined},...r.evidence.filter(e=>e.id==="abstract").map(e=>({label:e.label,reason:busy?t("screening.saving"):undefined,run:()=>{selectRecord(r.id);showEvidence(e.id);}}))]}/> },
     { name: t("screening.4"), initialWidth: "46.2%", content: <>
       <div className={shared.intelligenceWorkspace}>
-      <div className={shared.intelligenceContent}>
-      <div className={shared.body}>
+      <div className={shared.qcArticleHeader}>
       <OperationalHeading>{record.title}</OperationalHeading>
-      <FieldToolbar>{record.evidence.filter(e=>e.id==="abstract").map(e=><Button key={e.id} variant="ghost" onClick={()=>showEvidence(e.id)}>{e.label}</Button>)}<Tag>{t("screening.5",{version:record.aiVersion})}</Tag></FieldToolbar>
+      <div className={shared.qcArticleMeta}>{record.evidence.filter(e=>e.id==="abstract").map(e=><EvidenceIcon key={e.id} label={e.label} onClick={()=>showEvidence(e.id)}/>)}<Tag>{t("screening.5",{version:record.aiVersion})}</Tag><OperationalMeta>{t("screening.reviewState",{status:record.reviewStatus??"—",version:record.reviewVersion??"—"})}</OperationalMeta></div>
       <OperationalMeta>{supplied?"Synthetic preview · Local draft only · No backend writes":t("screening.editScope")}</OperationalMeta>
       <AssessmentProgress total={definitions.length} reviewed={reviewed} corrected={corrected}/>
       <SectionRibbon number="2.1" title="AI briefing" open={briefOpen} toggle={()=>setBriefOpen(v=>!v)}/>
       {briefOpen&&<OperationalMeta>{record.fields.find(f=>f.id==="decision")?.rationale??"No AI briefing supplied. Review the original assessment and linked source."}</OperationalMeta>}
-      <OperationalMeta>{t("screening.reviewState",{status:record.reviewStatus??"—",version:record.reviewVersion??"—"})}</OperationalMeta>
-      <AssessmentTable label={t("screening.4")} fieldLabel={t("screening.7")} columns={[{id:"ai",label:t("screening.8")},{id:"human",label:t("screening.9")}]} rows={definitions.map(d=>{
+      </div>
+      <div className={shared.intelligenceContent}>
+      <AssessmentTable collapsibleGroups label={t("screening.4")} fieldLabel={t("screening.7")} columns={[{id:"ai",label:t("screening.8")},{id:"human",label:t("screening.9")}]} rows={definitions.map(d=>{
  const field=record.fields.find(f=>f.id===d.source);
  const current=draft[d.key];
  const changed=JSON.stringify(current.value)!==JSON.stringify(original[d.key].value);
@@ -201,14 +200,15 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
  {d.structured?<CompactDisclosure label={d.label+" details"} summary={structured.length?structured.map(row=>d.key==="patients"?[row.patientId,row.information].filter(Boolean).join(" · "):[row.patientId,row.productId,row.eventId,row.assessment].filter(Boolean).join(" / ")).join("; "):"No entries — expand"}>{structured.map((row,i)=><div key={i} className={shared.qcStructuredRow}>{keys.map(k=>k==="assessment"?<select key={k} aria-label={d.label+" "+k+" "+(i+1)} disabled={disabled} value={row[k]??""} onChange={e=>change(d.key,structured.map((v,j)=>j===i?{...v,[k]:e.target.value}:v))}><option value="">Select</option>{[...new Set([...(d.key==="causality"?["RELATED","NOT_RELATED","POSSIBLE","NOT_ASSESSABLE"]:["VALID","INVALID","UNRESOLVED"]),row[k]??""])].filter(Boolean).map(v=><option key={v}>{v}</option>)}</select>:<CompactInput key={k} aria-label={d.label+" "+k+" "+(i+1)} placeholder={k} disabled={disabled} value={row[k]??""} onChange={e=>change(d.key,structured.map((v,j)=>j===i?{...v,[k]:e.target.value}:v))}/>)}<button type="button" disabled={disabled} onClick={()=>change(d.key,structured.filter((_,j)=>j!==i))} aria-label="Remove entry">×</button></div>)}<Button variant="secondary" disabled={disabled} onClick={()=>change(d.key,[...structured,Object.fromEntries(keys.map(k=>[k,""]))])}>{d.key==="patients"?"Add patient":d.key==="causality"?"Add patient–product–event":"Add patient validity"}</Button><Button variant="secondary" disabled={disabled} onClick={()=>change(d.key,null)}>Not reported</Button></CompactDisclosure>:
  d.multiple?<CompactMultiSelect label={d.label} disabled={disabled} values={Array.isArray(current.value)?current.value.filter((v):v is string=>typeof v==="string"):[]} items={field?.ai?[field.ai]:[]} change={values=>change(d.key,values)}/>:
  options?<CompactSelect items={options} aria-label={d.label} disabled={disabled||(d.key==="exclusionReason"&&decision!=="EXCLUDE")} value={typeof current.value==="string"?current.value:""} onChange={e=>change(d.key,e.target.value||null)}/>:
- d.key==="qcRationale"||d.key==="safetyInformation"?<CompactText aria-label={d.label} disabled={disabled} rows={2} value={typeof current.value==="string"?current.value:""} onChange={e=>change(d.key,e.target.value)}/>:<CompactInput aria-label={d.label} disabled={disabled} value={typeof current.value==="string"?current.value:""} onChange={e=>change(d.key,e.target.value)}/>}
+ d.key==="safetyInformation"?<CompactDisclosure label={d.label+" editor"} summary={typeof current.value==="string"&&current.value.trim()?current.value:"Enter safety information"}><CompactText aria-label={d.label} disabled={disabled} rows={2} value={typeof current.value==="string"?current.value:""} onChange={e=>change(d.key,e.target.value)}/></CompactDisclosure>:
+ d.key==="qcRationale"?<CompactText aria-label={d.label} disabled={disabled} rows={2} value={typeof current.value==="string"?current.value:""} onChange={e=>change(d.key,e.target.value)}/>:<CompactInput aria-label={d.label} disabled={disabled} value={typeof current.value==="string"?current.value:""} onChange={e=>change(d.key,e.target.value)}/>}
  <VerificationControl label={d.label} verified={current.verified} disabled={disabled||(changed&&!current.correctionReason?.trim())} onChange={()=>update(d.key,{verified:!current.verified})}/>
  </div>
  {(changed||current.correctionReason)&&<CompactDisclosure label={d.label+" correction reason"} summary={current.correctionReason?"Reason recorded":"Correction reason required"}><CompactInput aria-label={d.label+" correction reason"} placeholder="Correction reason" disabled={disabled} value={current.correctionReason??""} onChange={e=>update(d.key,{correctionReason:e.target.value,verified:false})}/></CompactDisclosure>}
  </div>}]};
  })}/>
-      {message&&<div role="status"><Notice>{t(message)}</Notice></div>}
-      </div></div>
+      </div>
+      {message&&<div className={shared.qcMessage} role="status"><Notice>{t(message)}</Notice></div>}
       <AssessmentActions status={`${definitions.length-reviewed} pending · ${savedDrafts[draftKey]===draftSnapshot?"Session draft saved":corrected?"Unsaved draft":"Draft"}`}>
       <Button variant="secondary" disabled={busy||!editable} onClick={()=>void submit("draft")}>Save draft</Button>
       <Button disabled={!!supplied||!editable||busy||reviewed!==definitions.length||message==="screening.conflict"} onClick={()=>void submit("submit")}>{t(busy?"screening.saving":"screening.14")}</Button>

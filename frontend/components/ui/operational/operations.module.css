@@ -113,3 +113,31 @@ textarea.compactInput,.qcEditor textarea.compactInput{height:48px;resize:vertica
 .intelligenceActions>button{min-height:24px;height:24px;font-size:12px;padding:0 8px}
 .intelligenceActions>span{white-space:normal}
 .qcStructuredRow{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+
+/* Screening layout: constrain the actual workspace panel, not just its child. */
+section:has(> div > .intelligenceWorkspace){display:flex;flex-direction:column;overflow:hidden;min-height:0}
+section:has(> div > .intelligenceWorkspace)>div:first-child{flex:none}
+section:has(> div > .intelligenceWorkspace)>div:has(> .intelligenceWorkspace):not([hidden]){display:flex;flex:1 1 0;min-height:0;padding-bottom:0;overflow:hidden}
+.intelligenceWorkspace{flex:1 1 0;height:auto;overflow:hidden}
+.intelligenceContent{display:flex;flex-direction:column;overflow:hidden;padding:0 4px}
+.intelligenceContent>.assessmentScroll{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain}
+.intelligenceWorkspace .intelligenceActions{flex:0 0 auto;min-height:32px;gap:4px;padding:3px 6px}
+.qcArticleHeader{flex:none;min-width:0;padding:4px 6px 2px;display:grid;gap:2px}
+.qcArticleHeader .operationalHeading{margin:0;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qcArticleMeta{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-height:22px}
+.qcArticleHeader .intelligenceProgress{padding:0;min-height:18px}
+.qcArticleHeader .standardRibbon>button{min-height:22px;height:22px}
+.qcMessage{flex:none;max-height:72px;overflow:auto}
+.assessmentScroll[data-collapsible=true] thead th{position:sticky;top:0;z-index:3;background:var(--nx-section)}
+.assessmentTable tr[hidden]{display:none}
+.qcGroupToggle{display:flex;align-items:center;gap:6px;width:100%;min-height:22px;padding:0 2px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.groupChevron,.disclosureChevron{display:inline-block;flex:none;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 4px 3px}
+.qcGroupToggle[aria-expanded=false] .groupChevron{transform:rotate(-45deg);margin-bottom:0}
+.compactDisclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:4px;list-style:none;height:24px}
+.compactDisclosure>summary::-webkit-details-marker{display:none}
+.compactDisclosure>summary>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.compactDisclosure[open]>summary>.disclosureChevron{transform:rotate(225deg);margin-bottom:0}
+.intelligenceWorkspace :is(input,select,textarea,summary,button):focus-visible{outline:2px solid #525252;outline-offset:-2px;box-shadow:none}
+.intelligenceWorkspace :is(input,select,textarea):focus{border-color:#525252;box-shadow:none;outline:2px solid #525252;outline-offset:-2px}
+@media(forced-colors:active){.intelligenceWorkspace :is(input,select,textarea,summary,button):focus-visible{outline-color:Highlight}}
+@media(max-width:48rem),(pointer:coarse){section:has(> div > .intelligenceWorkspace){height:max(24rem,70dvh)}}
