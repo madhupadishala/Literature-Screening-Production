@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import styles from "./review-layout.module.css";
 import { useTranslation } from "@/lib/i18n";
 import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Workspace";
 import { Button } from "@/components/ui/primitives/Button";
@@ -104,11 +105,11 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
     }
   }
   return <WorkspaceContainer panels={[
-    { name: t("screening.3"), initialWidth: "23%", content: <div>
-      {records.map(r => <div key={r.id}><Button variant="ghost" aria-pressed={record.id === r.id}
+    { name: t("screening.3"), initialWidth: "23%", content: <div className={styles.queue}>
+      {records.map(r => <div key={r.id}><Button variant="ghost" title={r.title} aria-pressed={record.id === r.id}
         disabled={busy} onClick={() => { select(r.id); if(r.id!==record.id)setHistory(undefined); showEvidence(undefined); setMessage(undefined); }}>{r.title}</Button></div>)}
     </div> },
-    { name: t("screening.4"), initialWidth: "46.2%", content: <div>
+    { name: t("screening.4"), initialWidth: "46.2%", content: <div className={styles.assessment}>
       <h2>{record.title}</h2>
       {record.evidence.filter(e=>e.id==="abstract").map(e=><Button key={e.id} variant="ghost" onClick={()=>showEvidence(e.id)}>{e.label}</Button>)}<Tag>{t("screening.5",{version:record.aiVersion})}</Tag>
       <Notice>{supplied?"Synthetic QC draft only — changes are local and cannot be submitted.":t("screening.editScope")}</Notice>
@@ -139,6 +140,6 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       <h3>{evidence.label}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{evidence.text}</p>
       {evidence.sourceUrl?.startsWith("https://") && <a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}
     </div> : <WorkspaceState state="empty">{t("screening.17")}</WorkspaceState> },
-    { name: t("screening.18"), collapsed: true, initialWidth: "30.8%", content: <RevisionHistory key={record.id} revisions={supplied?record.revisions:history?.id===record.id?history.revisions:undefined} loading={!supplied&&(history?.id!==record.id||(!history.revisions&&!history.failed))} failed={!supplied&&history?.id===record.id&&history.failed} onRetry={()=>{setHistory(undefined);setHistoryRetry(n=>n+1);}}/> }
+    { name: t("screening.18"), collapsed: true, initialWidth: "25%", content: <RevisionHistory key={record.id} revisions={supplied?record.revisions:history?.id===record.id?history.revisions:undefined} loading={!supplied&&(history?.id!==record.id||(!history.revisions&&!history.failed))} failed={!supplied&&history?.id===record.id&&history.failed} onRetry={()=>{setHistory(undefined);setHistoryRetry(n=>n+1);}}/> }
   ]}/>;
 }

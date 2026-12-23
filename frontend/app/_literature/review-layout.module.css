@@ -1,0 +1,9 @@
+.queue { padding: var(--nx-gap); }
+.queue > div { border-bottom: var(--nx-rule); }
+.queue button { width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; text-align: left; justify-content: flex-start; padding: var(--nx-gap); }
+.queue button[aria-pressed=true] { background: var(--nx-selected); color: var(--nx-ink); }
+.assessment { padding: var(--nx-inset); min-width: 0; }
+.assessment table { text-align: left; }
+.assessment thead { background: var(--nx-section); }
+.assessment tbody tr { border-bottom: var(--nx-rule); }
+.assessment textarea, .assessment select { max-width: 100%; }

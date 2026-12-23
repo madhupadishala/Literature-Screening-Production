@@ -105,17 +105,17 @@ export function WorkspaceContainer({ panels }: { panels: Panel[] }) {
       const collapsed = isCollapsed(panels[index]);
       const panelId = id + "-" + index;
       return <section key={name} aria-label={name} tabIndex={collapsed ? undefined : 0}
-        className={s.panel} style={collapsed ? { minWidth: 0, width: "auto", flex: "none", alignSelf: "flex-start" } :
+        className={s.panel} data-collapsed={collapsed} style={collapsed ? undefined :
           { width: initialWidth, flex: visibleCount === 1 || !panels.slice(index + 1).some(p => !isCollapsed(p)) ? "1" : "none",
             resize: visibleCount > 1 && panels.slice(index + 1).some(p => !isCollapsed(p)) ? "horizontal" : undefined }}>
-        {panels.length > 1 && <div className={s.row} style={{ padding: "var(--nx-gap) var(--nx-inset)", background: "var(--nx-section)", borderBottom: "var(--nx-rule)" }}>
-          <Button variant="ghost" aria-expanded={!collapsed} aria-controls={panelId}
+        {panels.length > 1 && <div className={s.panelHeader}>
+          <Button variant="ghost" aria-label={(collapsed ? "Expand " : "Collapse ") + name} title={(collapsed ? "Expand " : "Collapse ") + name} aria-expanded={!collapsed} aria-controls={panelId}
             disabled={!collapsed && visibleCount === 1}
             onClick={() => setOverrides(previous => ({ ...previous, [name]: !collapsed }))}>
-            {collapsed ? "Expand " : "Collapse "}{name}
+            <span aria-hidden>{collapsed ? "▸" : "▾"}</span><span>{name}</span>
           </Button>
         </div>}
-        <div id={panelId} hidden={collapsed}>{content}</div>
+        <div className={s.panelBody} id={panelId} hidden={collapsed}>{content}</div>
       </section>;
     })}
   </div>;

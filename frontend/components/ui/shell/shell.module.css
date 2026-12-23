@@ -104,3 +104,21 @@
   .tools { justify-content: flex-end; }
   .status, .heading { padding-inline: var(--nx-inset); }
 }
+
+/* Compact workspace ribbons and collapsed rails. */
+.panel { min-width: min(100%, 10rem); }
+.panelHeader { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; min-height: var(--nx-control); background: var(--nx-section); border-bottom: var(--nx-rule); }
+.panelHeader button { display: flex; align-items: center; gap: var(--nx-gap); width: 100%; min-width: 0; color: var(--nx-ink); text-align: left; padding-inline: var(--nx-inset); }
+.panelHeader button span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel[data-collapsed=true] { flex: 0 0 28px; width: 28px; min-width: 28px; align-self: stretch; overflow: hidden; }
+.panel[data-collapsed=true] .panelHeader { height: 100%; border-bottom: 0; align-items: flex-start; }
+.panel[data-collapsed=true] .panelHeader button { writing-mode: vertical-rl; width: 100%; height: auto; padding: var(--nx-inset) 0; }
+.panelBody:not([hidden]) { min-width: 0; }
+.panelBody h2 { font-size: var(--nx-page-title); margin: var(--nx-inset) 0; }
+.panelBody h3, .panelBody p { margin-block: var(--nx-inset); }
+.panelBody th, .panelBody td { padding: var(--nx-gap); text-align: left; overflow-wrap: anywhere; }
+@media (max-width: 48rem), (pointer: coarse) {
+  .panel[data-collapsed=true] { width: 100%; min-width: 100%; min-height: 0; }
+  .panel[data-collapsed=true] .panelHeader button { writing-mode: horizontal-tb; padding: var(--nx-gap) var(--nx-inset); }
+  .panel[data-collapsed=false] { width: 100% !important; min-height: 0; }
+}

@@ -88,7 +88,7 @@ export function Search({preview,children,onResults,count}:{preview?:Preview;chil
  {validate&&Object.values(issues).filter(Boolean).length===1&&<Notice>{Object.values(issues).find(Boolean)}</Notice>}
  {failure&&<Notice>{failure}</Notice>}
  <div className={s.bar}>
- <span className={s.hint}>{local?"Local search only. Use Keywords for a source ID. Dates require complete citation dates.":preview?"Synthetic preview · indexes offline. Boolean mode uses one index.":"Index searches unavailable pending workspace isolation and filter support."}</span>
+ <span className={s.hint}>{local?"Local search only. Use Keywords for a source ID. Dates require complete citation dates.":preview?null:"Index searches unavailable pending workspace isolation and filter support."}</span>
  {preview&&!local&&<Button variant="secondary" onClick={()=>receive({rows:preview.samples(),reports:["Synthetic results · 4 loaded · no external search"]})}>Load sample results</Button>}
  <Button variant="ghost" onClick={()=>{set(initial);check(false);fail("");copy("");onResults({rows:[],reports:[]});expand([true,false,false,false]);if(file.current)file.current.value=""}}>Clear</Button>
  <Button type="submit" disabled={!preview&&!local} pending={busy?"Searching…":undefined}>Search articles →</Button>

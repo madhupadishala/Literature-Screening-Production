@@ -22,6 +22,8 @@ export type DashboardSnapshot = {
   categories: Partial<Record<Category, { count: number; items: readonly DashboardException[] } | null>>;
 };
 
+function formatUtc(value:string){const date=new Date(value);return Number.isNaN(date.getTime())?value:date.toISOString().replace("T"," ").slice(0,16)+" UTC";}
+
 export function Dashboard({ snapshot: supplied }: { snapshot?: DashboardSnapshot }) {
   const { t } = useTranslation();
   const [category, select] = useState<Category>("overdue");
@@ -52,7 +54,7 @@ export function Dashboard({ snapshot: supplied }: { snapshot?: DashboardSnapshot
     { name: t("dashboard.6"), initialWidth: "23%", content: <div style={{padding:"var(--nx-inset)"}}>
       <h2>{t("dashboard.7")}</h2>
       {!supplied&&<Button onClick={reload}>{t("dashboard.refresh")}</Button>}
-      <p>{snapshot ? t("dashboard.8",{asOf:snapshot.asOf}) : t("dashboard.9")}</p>
+      <p>{snapshot ? t("dashboard.8",{asOf:formatUtc(snapshot.asOf)}) : t("dashboard.9")}</p>
       {categories.map(item => {
         const metric = snapshot?.categories[item.key];
         return <div key={item.key} style={{borderBottom:"var(--nx-rule)",paddingBlock:"var(--nx-gap)"}}>
@@ -68,7 +70,7 @@ export function Dashboard({ snapshot: supplied }: { snapshot?: DashboardSnapshot
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",textAlign:"left"}}>
           <thead><tr>{["dashboard.15","dashboard.16","dashboard.17","dashboard.18"].map(label => <th key={label} scope="col">{t(label as MessageKey)}</th>)}</tr></thead>
           <tbody>{queue.items.map(item => <tr key={item.id} style={{borderTop:"var(--nx-rule)"}}>
-            <td>{item.title}<div>{item.id}</div></td><td>{item.detail}</td><td>{item.owner ?? t("dashboard.19")}</td><td>{item.dueAt ?? t("dashboard.19")}</td>
+            <td>{item.title}<div>{item.id}</div></td><td>{item.detail}</td><td>{item.owner ?? t("dashboard.19")}</td><td>{item.dueAt ? formatUtc(item.dueAt) : t("dashboard.19")}</td>
           </tr>)}</tbody>
         </table></div>}
       {category==="disagreement"&&<p>{t("dashboard.disagreementScope")}</p>}

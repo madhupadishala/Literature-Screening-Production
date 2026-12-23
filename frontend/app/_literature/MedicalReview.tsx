@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import styles from "./review-layout.module.css";
 import { useTranslation } from "@/lib/i18n";
 import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Workspace";
 import { Button } from "@/components/ui/primitives/Button";
@@ -78,11 +79,11 @@ export function MedicalReview({ records: supplied }: { records?: readonly Medica
     setDrafts(previous => ({...previous,[draftKey]:change(previous[draftKey] ?? initial)}));
   }
   return <WorkspaceContainer panels={[
-    { name:t("medical.queue"),initialWidth:"23%",content:<div style={{padding:"var(--nx-inset)"}}>
-      {records.map(r => <div key={r.id}><Button variant="ghost" aria-pressed={record.id === r.id}
+    { name:t("medical.queue"),initialWidth:"23%",content:<div className={styles.queue}>
+      {records.map(r => <div key={r.id}><Button variant="ghost" title={r.title} aria-pressed={record.id === r.id}
         onClick={() => {select(r.id);showEvidence(undefined);}}>{r.title}</Button></div>)}
     </div> },
-    { name:t("medical.review"),initialWidth:"46.2%",content:<div style={{padding:"var(--nx-inset)",minWidth:0}}>
+    { name:t("medical.review"),initialWidth:"46.2%",content:<div className={styles.assessment}>
       <h2>{record.title}</h2>
       <div>{t("medical.versions",{qc:record.qcVersion??"—",medical:record.version,status:record.reviewStatus??"—",workflow:record.workflowState??"—"})}</div>
       {record.evidence.map(item=><Button key={item.id} variant="ghost" onClick={()=>showEvidence(item.id)}>{item.label}</Button>)}
@@ -123,6 +124,6 @@ export function MedicalReview({ records: supplied }: { records?: readonly Medica
       <h3>{evidence.label}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{evidence.text}</p>
       {evidence.sourceUrl?.startsWith("https://") && <a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}
     </div> : <WorkspaceState state="empty">{t("screening.17")}</WorkspaceState> },
-    { name:t("screening.18"),collapsed:true,initialWidth:"30.8%",content:<RevisionHistory key={draftKey} revisions={record.revisions}/> }
+    { name:t("screening.18"),collapsed:true,initialWidth:"25%",content:<RevisionHistory key={draftKey} revisions={record.revisions}/> }
   ]}/>;
 }

@@ -29,6 +29,8 @@ function display(value: ConfigValue | undefined, missing: string) {
   return value === undefined ? missing : JSON.stringify(value, null, 2);
 }
 
+function formatUtc(value:string){const date=new Date(value);return Number.isNaN(date.getTime())?value:date.toISOString().replace("T"," ").slice(0,16)+" UTC";}
+
 export function ConfigVersioning({ versions: supplied }: { versions?: readonly ConfigVersion[] }) {
   const { t } = useTranslation();
   const [selectedId, select] = useState("");
@@ -70,14 +72,14 @@ export function ConfigVersioning({ versions: supplied }: { versions?: readonly C
         ordered.map(v => <div key={v.id} style={{borderBottom:"var(--nx-rule)",paddingBlock:"var(--nx-gap)"}}>
           <Button variant="ghost" aria-pressed={selected?.id === v.id} onClick={() => {select(v.id);baseline("");}}>{t("config.5",{number:v.versionNumber,category:v.category})}</Button>
           <Tag tone={v.status === "active" ? "done" : "neutral"}>{v.status}</Tag>
-          <div>{v.scope} · {v.author??t("config.unknown")}</div><time dateTime={v.timestamp}>{v.timestamp}</time>
+          <div>{v.scope} · {v.author??t("config.unknown")}</div><time dateTime={v.timestamp} title={v.timestamp}>{formatUtc(v.timestamp)}</time>
         </div>)}
     </div> },
     { name: t("config.6"), content: <div style={{padding:"var(--nx-inset)",minWidth:0,overflowWrap:"anywhere"}}>
       {selected ? <>
         <h2>{t("config.5",{number:selected.versionNumber,category:selected.category})}</h2>
         <Tag tone={selected.status === "active" ? "done" : "neutral"}>{selected.status}</Tag>
-        <p>{selected.scope} · {selected.author??t("config.unknown")} · {selected.timestamp}</p><p>{selected.changeSummary??t("config.unknown")}</p><p>{t("config.7",{id:selected.id})}</p>
+        <p>{selected.scope} · {selected.author??t("config.unknown")} · <time dateTime={selected.timestamp} title={selected.timestamp}>{formatUtc(selected.timestamp)}</time></p><p>{selected.changeSummary??t("config.unknown")}</p><p>{t("config.7",{id:selected.id})}</p>
         <label>{t("config.8")} <select value={previous?.id ?? ""} onChange={e => baseline(e.target.value)}>
           <option value="" disabled>{t("config.9")}</option>
           {peers.map(v => <option key={v.id} value={v.id}>{t("config.10",{number:v.versionNumber,status:v.status})}</option>)}
