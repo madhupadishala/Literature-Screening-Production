@@ -20,6 +20,9 @@ async function main() {
   const db = new URL(required("DATABASE_URL"));
   assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(db.hostname));
   assert.match(db.pathname, /^\/clinixai_(cleanup_test|v10_test)$/);
+  const socket = db.searchParams.get("host");
+  assert.ok(socket === null || socket === "/tmp", "Only the local /tmp socket is allowed");
+  assert.equal(db.port, "55489", "Use the isolated verification cluster");
   const base = new URL(required("NEXUS_VERIFY_BASE_URL"));
   assert.equal(base.protocol, "http:");
   assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(base.hostname));
@@ -57,9 +60,11 @@ async function main() {
     return result.rows[0];
   }
   try {
-    const identity = await pool.query("SELECT current_database() AS db, inet_server_addr()::text AS host");
+    const identity = await pool.query("SELECT current_database() AS db, inet_server_addr()::text AS host, current_setting('port') AS port, current_setting('data_directory') AS data_directory");
     assert.equal(identity.rows[0].db, db.pathname.slice(1));
-    assert.ok(["127.0.0.1","::1"].includes(identity.rows[0].host));
+    assert.equal(identity.rows[0].port, "55489");
+    assert.ok(identity.rows[0].data_directory.endsWith("/.verify/db"), "Not the isolated verification cluster");
+    assert.ok(socket === "/tmp" ? identity.rows[0].host === null : ["127.0.0.1","::1"].includes(identity.rows[0].host));
     const migration = await pool.query("SELECT migration_id FROM clinixai_schema_migrations WHERE migration_id::text IN ('093','93')");
     assert.equal(migration.rowCount,1,"Migration 093 must already be applied locally");
     const original = await api(configPath);
