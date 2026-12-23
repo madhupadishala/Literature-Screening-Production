@@ -6,7 +6,7 @@ await mkdir('preview-artifacts', {recursive:true});
 const browser = await chromium.launch({headless:true});
 try {
   for (const viewport of [{width:1440,height:900},{width:1280,height:720}]) {
-    for (const route of ['screening','product-hits']) {
+    for (const route of ['screening','product-hits','medical-review']) {
       const page=await browser.newPage({viewport});
       const errors=[],writes=[];
       page.on('pageerror',e=>errors.push(e.message));
@@ -75,6 +75,14 @@ try {
           assert.match(await rationale.innerText(),/No supporting passage supplied/);
           await scroll.evaluate(el=>{el.scrollTop=0;});
           await inViewport(save);await inViewport(submit);await inViewport(reload);
+        }
+        if(route==='medical-review'){
+          await page.getByRole('columnheader',{name:'Record ID',exact:true}).waitFor();
+          const footer=page.locator('[class*="intelligenceActions"]').first();
+          await footer.waitFor();
+          const box=await footer.boundingBox();
+          assert.ok(box&&box.y>=0&&box.y+box.height<=viewport.height,'Medical Review footer outside viewport');
+          assert.equal(await footer.getByRole('button').first().isDisabled(),true);
         }
         assert.deepEqual(writes,[],'Synthetic preview attempted API writes');
         assert.deepEqual(errors,[],'Browser errors');

@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import styles from "./review-layout.module.css";
+import shared from "@/components/ui/operational/operations.module.css";
+import { Grid, type Column } from "@/components/ui/operational/Grid";
+import { AssessmentTable } from "@/components/ui/operational/AssessmentTable";
+import { AssessmentProgress, AssessmentActions, AssessmentFieldLink, EvidenceIcon, EvidenceRationale, EvidenceText } from "@/components/ui/operational/AssessmentIntelligence";
+import { OperationalHeading, OperationalMeta } from "@/components/ui/operational/OperationalTypography";
 import { useTranslation } from "@/lib/i18n";
 import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Workspace";
 import { Button } from "@/components/ui/primitives/Button";
-import { Notice } from "@/components/ui/feedback/Feedback";
-import { Multiline, Tag } from "@/components/ui/operational/Controls";
+import { CompactText, CompactSelect, Tag } from "@/components/ui/operational/Controls";
 import { RevisionHistory, type AssessmentRevision } from "@/components/ui/operational/RevisionHistory";
 
 export interface MedicalReviewRecord {
@@ -25,7 +28,7 @@ export interface MedicalReviewRecord {
     readonly id: string; readonly label: string;
     readonly category: "safety" | "causality" | "other";
     readonly ai: string | null; readonly qc: string | null; readonly medical: string | null;
-    readonly evidenceIds: readonly string[];
+    readonly evidenceIds: readonly string[]; readonly rationale?: string | null;
   }[];
   readonly decisionOptions?: readonly { readonly id: string; readonly label: string }[];
   readonly decisionDraft?: { readonly decisionId: string; readonly reason: string };
@@ -37,6 +40,8 @@ type Draft = { fields: Record<string,string>; decisionId: string; reason: string
 export function MedicalReview({ records: supplied }: { records?: readonly MedicalReviewRecord[] }) {
   const { t } = useTranslation();
   const [selected, select] = useState<string>();
+  const [sort,setSort]=useState({key:"title",desc:false});
+  const [selectedField,setSelectedField]=useState<string>();
   const [evidenceId, showEvidence] = useState<string>();
   const [drafts, setDrafts] = useState<Record<string,Draft>>({});
   const [loaded,setLoaded]=useState<readonly MedicalReviewRecord[]>();
@@ -78,52 +83,44 @@ export function MedicalReview({ records: supplied }: { records?: readonly Medica
   function update(change: (current: Draft) => Draft) {
     setDrafts(previous => ({...previous,[draftKey]:change(previous[draftKey] ?? initial)}));
   }
+  const focused=record.fields.find(f=>f.id===selectedField);
+  const passages=record.evidence.filter(e=>focused?.evidenceIds.includes(e.id)&&e.text.trim());
+  const linked=record.fields.filter(f=>evidence&&f.evidenceIds.includes(evidence.id));
+  const passageIndex=passages.findIndex(e=>e.id===evidenceId);
+  function chooseField(field:MedicalReviewRecord["fields"][number],id?:string){setSelectedField(field.id);showEvidence(id??record.evidence.find(e=>field.evidenceIds.includes(e.id)&&e.text.trim())?.id);}
+  function chooseRecord(id:string){select(id);setSelectedField(undefined);showEvidence(undefined);}
+  const columns:Column<MedicalReviewRecord>[]=[
+    {key:"id",label:"Record ID",width:110,pin:true,sortable:true,text:r=>r.id},
+    {key:"title",label:"Article title",width:300,sortable:true,text:r=>r.title},
+    {key:"status",label:"Review status",width:120,sortable:true,text:r=>r.reviewStatus??"—"},
+    {key:"version",label:"Review version",width:120,sortable:true,text:r=>String(r.version)}
+  ];
+  const sortColumn=columns.find(c=>c.key===sort.key)??columns[1];
+  const ordered=[...records].sort((a,b)=>(sort.desc?-1:1)*sortColumn.text(a).localeCompare(sortColumn.text(b),undefined,{numeric:true})||a.id.localeCompare(b.id));
+  const corrected=record.fields.filter(f=>draft.fields[f.id]!==undefined&&draft.fields[f.id]!== (f.medical??"")).length;
   return <WorkspaceContainer panels={[
-    { name:t("medical.queue"),initialWidth:"23%",content:<div className={styles.queue}>
-      {records.map(r => <div key={r.id}><Button variant="ghost" title={r.title} aria-pressed={record.id === r.id}
-        onClick={() => {select(r.id);showEvidence(undefined);}}>{r.title}</Button></div>)}
-    </div> },
-    { name:t("medical.review"),initialWidth:"46.2%",content:<div className={styles.assessment}>
-      <h2>{record.title}</h2>
-      <div>{t("medical.versions",{qc:record.qcVersion??"—",medical:record.version,status:record.reviewStatus??"—",workflow:record.workflowState??"—"})}</div>
-      {record.evidence.map(item=><Button key={item.id} variant="ghost" onClick={()=>showEvidence(item.id)}>{item.label}</Button>)}
-      <div>{t("medical.article",{id:record.articleId})}</div>
-      {record.caseId && <div>{t("medical.case",{id:record.caseId})}</div>}
-      <Tag>{t("screening.5",{version:record.aiVersion})}</Tag>
-      <h3>{t("medical.ai")}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{record.aiSummary ?? t("screening.11")}</p>
-      <Notice>{t("medical.notice")}</Notice>
-      <div style={{overflowX:"auto"}}><table style={{width:"100%",tableLayout:"fixed",borderCollapse:"collapse"}}>
-        <thead><tr>{(["medical.field","screening.8","medical.qc","medical.draft"] as const).map(key => <th key={key} scope="col">{t(key)}</th>)}</tr></thead>
-        <tbody>{record.fields.map(field => <tr key={field.id} style={{borderTop:"var(--nx-rule)",verticalAlign:"top",overflowWrap:"anywhere"}}>
-          <th scope="row" style={{textAlign:"left"}}>{field.label}<div>{t(field.category === "safety" ? "medical.safety" : field.category === "causality" ? "medical.causality" : "medical.other")}</div>
-            {field.evidenceIds.map(id => {
-              const item = record.evidence.find(e => e.id === id);
-              return item ? <div key={id}><Button variant="ghost" onClick={() => showEvidence(id)}>{item.label}</Button></div> : <div key={id}>{t("screening.10")}</div>;
-            })}
-          </th>
-          <td style={{whiteSpace:"pre-wrap"}}>{field.ai ?? t("screening.11")}</td>
-          <td style={{whiteSpace:"pre-wrap"}}>{field.qc ?? t("screening.11")}</td>
-          <td><Multiline disabled={!supplied} label={t("screening.12",{field:field.label})} value={draft.fields[field.id] ?? field.medical ?? ""}
-            onChange={e => {const value=e.target.value;update(current => ({...current,fields:{...current.fields,[field.id]:value}}));}}/>
-            {draft.fields[field.id] !== undefined && draft.fields[field.id] !== (field.medical ?? "") && <Tag tone="warning">{t("screening.13")}</Tag>}
-          </td>
-        </tr>)}</tbody>
-      </table></div>
-      <h3>{t("medical.decision")}</h3>
-      <p>{t("medical.reviewer")}: {record.reviewer?.name ?? t("dashboard.19")}</p>
-      <label>{t("medical.decision")} <select value={draft.decisionId} disabled={!supplied||!record.decisionOptions?.length}
-        onChange={e => {const decisionId=e.target.value;update(current => ({...current,decisionId}));}}>
-        <option value="">{t("medical.choose")}</option>
-        {record.decisionOptions?.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-      </select></label>
-      {!record.decisionOptions?.length && <p>{t("medical.noOptions")}</p>}
-      <Multiline disabled={!supplied} label={t("medical.reason")} value={draft.reason} onChange={e => {const reason=e.target.value;update(current => ({...current,reason}));}}/>
-      <Button disabled>{t("medical.signoff")}</Button><p>{t("medical.signoffUnavailable")}</p>
-    </div> },
-    { name:t("screening.15"),content:evidence ? <div style={{padding:"var(--nx-inset)"}}>
-      <h3>{evidence.label}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{evidence.text}</p>
-      {evidence.sourceUrl?.startsWith("https://") && <a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}
-    </div> : <WorkspaceState state="empty">{t("screening.17")}</WorkspaceState> },
-    { name:t("screening.18"),collapsed:true,initialWidth:"25%",content:<RevisionHistory key={draftKey} revisions={record.revisions}/> }
+    {name:t("medical.queue"),initialWidth:"23%",content:<Grid label={t("medical.queue")} rows={ordered} columns={columns} activeRowId={record.id} onRowSelect={r=>chooseRecord(r.id)} sort={{...sort,change:key=>setSort(old=>({key,desc:old.key===key&&!old.desc}))}} commands={r=>[{label:t("medical.review"),run:()=>chooseRecord(r.id)},...r.evidence.map(e=>({label:e.label,run:()=>{chooseRecord(r.id);showEvidence(e.id);}}))]}/>},
+    {name:t("medical.review"),initialWidth:"46.2%",content:<div className={shared.intelligenceWorkspace}>
+      <div className={shared.qcArticleHeader}>
+      <OperationalHeading>{record.title}</OperationalHeading>
+      <div className={shared.qcArticleMeta}>{record.evidence.map(e=><EvidenceIcon key={e.id} label={e.label} onClick={()=>showEvidence(e.id)}/>)}<Tag>{t("screening.5",{version:record.aiVersion})}</Tag><OperationalMeta>{t("medical.versions",{qc:record.qcVersion??"—",medical:record.version,status:record.reviewStatus??"—",workflow:record.workflowState??"—"})}</OperationalMeta></div>
+      <OperationalMeta>{t("medical.article",{id:record.articleId})}{record.caseId?" · "+t("medical.case",{id:record.caseId}):""}</OperationalMeta>
+      <OperationalMeta>{supplied?"Synthetic preview · Local draft only · No backend writes":t("medical.notice")}</OperationalMeta>
+      <AssessmentProgress total={record.fields.length} reviewed={0} corrected={corrected}/>
+      <details><summary>{t("medical.ai")}</summary><OperationalMeta>{record.aiSummary??t("screening.11")}</OperationalMeta></details>
+      </div>
+      <div className={shared.intelligenceContent}>
+      <AssessmentTable key={record.id} activeRowId={selectedField} collapsibleGroups label={t("medical.review")} fieldLabel={t("medical.field")} columns={[{id:"ai",label:t("screening.8")},{id:"qc",label:t("medical.qc")},{id:"medical",label:t("medical.draft")}]} rows={[
+        ...record.fields.map(field=>({id:field.id,group:t(field.category==="safety"?"medical.safety":field.category==="causality"?"medical.causality":"medical.other"),highlighted:linked.some(f=>f.id===field.id),label:<span className={shared.qcFieldLabel}><AssessmentFieldLink label={field.label} active={selectedField===field.id} onSelect={()=>chooseField(field)}/>{field.evidenceIds.map(id=>{const item=record.evidence.find(e=>e.id===id);return item?<EvidenceIcon key={id} label={field.label+": "+item.label} onClick={()=>chooseField(field,id)}/>:null;})}</span>,cells:[{content:field.ai??t("screening.11")},{content:field.qc??t("screening.11")},{editable:!!supplied,content:<div className={shared.qcEditor}><CompactText rows={1} aria-label={t("screening.12",{field:field.label})} disabled={!supplied} value={draft.fields[field.id]??field.medical??""} onChange={e=>{const value=e.target.value;update(current=>({...current,fields:{...current.fields,[field.id]:value}}));}}/>{draft.fields[field.id]!==undefined&&draft.fields[field.id]!== (field.medical??"")&&<Tag tone="warning">{t("screening.13")}</Tag>}</div>}]})),
+        {id:"mr-decision",group:t("medical.decision"),label:t("medical.decision"),cells:[{content:"—"},{content:"—"},{editable:!!supplied,content:<><CompactSelect aria-label={t("medical.decision")} items={record.decisionOptions?.map(o=>o.id)??[]} value={draft.decisionId} disabled={!supplied||!record.decisionOptions?.length} onChange={e=>{const decisionId=e.target.value;update(current=>({...current,decisionId}));}}/><OperationalMeta>{record.decisionOptions?.find(o=>o.id===draft.decisionId)?.label??t("medical.choose")}</OperationalMeta>{!record.decisionOptions?.length&&<OperationalMeta>{t("medical.noOptions")}</OperationalMeta>}</>}]},
+        {id:"mr-reason",group:t("medical.decision"),label:t("medical.reason"),cells:[{content:"—"},{content:"—"},{editable:!!supplied,content:<CompactText rows={2} aria-label={t("medical.reason")} disabled={!supplied} value={draft.reason} onChange={e=>{const reason=e.target.value;update(current=>({...current,reason}));}}/>}]}
+      ]}/>
+      </div>
+      <AssessmentActions status={<>{t("medical.reviewer")}: {record.reviewer?.name??t("dashboard.19")} · {t("medical.signoffUnavailable")}</>}><Button disabled>{t("medical.signoff")}</Button></AssessmentActions>
+    </div>},
+    {name:t("screening.15"),content:<>{focused&&<EvidenceRationale field={focused.label} decision={focused.ai} rationale={focused.rationale}><div role="status">{passages.length?"Linked source excerpt "+(passageIndex+1)+" of "+passages.length:"No supporting passage supplied."}</div>{passages.length>1&&<div className={shared.passageNav}><Button variant="secondary" disabled={passageIndex<=0} onClick={()=>showEvidence(passages[passageIndex-1]?.id)}>Previous</Button><Button variant="secondary" disabled={passageIndex>=passages.length-1} onClick={()=>showEvidence(passages[passageIndex+1]?.id)}>Next</Button></div>}</EvidenceRationale>}
+    {evidence?<div className={shared.body}><OperationalHeading level={3}>{evidence.label}</OperationalHeading><EvidenceText text={evidence.text} quote={linked.length?evidence.text:undefined} active={linked.some(f=>f.id===selectedField)} onSelect={linked.length?()=>setSelectedField(linked[0].id):undefined}/>{linked.length>0&&<div className={shared.passageNav} aria-label="Linked assessment fields">{linked.map(f=><AssessmentFieldLink key={f.id} label={f.label} active={selectedField===f.id} onSelect={()=>chooseField(f,evidence.id)}/>)}</div>}{evidence.sourceUrl?.startsWith("https://")&&<a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}</div>:<WorkspaceState state="empty">{t("screening.17")}</WorkspaceState>}</>},
+    {name:t("screening.18"),collapsed:true,initialWidth:"25%",content:<RevisionHistory key={draftKey} revisions={record.revisions?.map(r=>({...r,timestamp:formatUtc(r.timestamp)}))}/>}
   ]}/>;
 }
+function formatUtc(value:string){const date=new Date(value);return Number.isNaN(date.getTime())?value:date.toISOString().replace("T"," ").replace("Z"," UTC");}
