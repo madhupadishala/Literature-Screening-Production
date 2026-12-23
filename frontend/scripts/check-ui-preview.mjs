@@ -6,7 +6,7 @@ await mkdir('preview-artifacts', {recursive:true});
 const browser = await chromium.launch({headless:true});
 try {
   for (const viewport of [{width:1440,height:900},{width:1280,height:720}]) {
-    for (const route of ['screening','product-hits','medical-review']) {
+    for (const route of ['screening','product-hits','medical-review','dashboard','workspace-administration']) {
       const page=await browser.newPage({viewport});
       const errors=[],writes=[];
       page.on('pageerror',e=>errors.push(e.message));
@@ -87,7 +87,7 @@ try {
           assert.ok(box&&box.y>=0&&box.y+box.height<=viewport.height,'Medical Review footer outside viewport');
           assert.equal(await footer.getByRole('button').first().isDisabled(),true);
         }
-        if(route!=='product-hits'){
+        if(route==='screening'||route==='medical-review'){
           const center=page.locator('[class*="intelligenceWorkspace"]').first();
           const evidence=page.locator('[class*="reviewEvidencePane"]').first();
           const footer=center.locator('[class*="intelligenceActions"]');
@@ -102,6 +102,22 @@ try {
           await history.locator('summary').click();
           assert.equal(await history.evaluate(el=>el.open),true);
           await history.locator('summary').click();
+        }
+        if(route==='dashboard'){
+          const dashboard=page.locator('[data-dashboard-refinement]');
+          await dashboard.getByRole('table').waitFor();
+          const metrics=dashboard.locator('button[aria-pressed]');
+          assert.equal(await metrics.count(),5);
+          await metrics.nth(3).click();
+          assert.equal(await metrics.nth(3).getAttribute('aria-pressed'),'true');
+          await dashboard.getByRole('row').filter({hasText:'Synthetic QC pending'}).first().waitFor();
+        }
+        if(route==='workspace-administration'){
+          const config=page.locator('[data-config-refinement]');
+          await config.getByRole('table').first().waitFor();
+          await config.getByRole('row').filter({hasText:'draft'}).first().getByRole('button').click();
+          await config.getByRole('combobox').waitFor();
+          assert.equal(await config.locator('button:disabled').count()>=2,true);
         }
         assert.deepEqual(writes,[],'Synthetic preview attempted API writes');
         assert.deepEqual(errors,[],'Browser errors');

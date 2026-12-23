@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "@/lib/i18n";
 import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Workspace";
 import { Button } from "@/components/ui/primitives/Button";
+import s from "@/components/ui/operational/operations.module.css";
 import { Tag } from "@/components/ui/operational/Controls";
 
 type ConfigValue = null | boolean | number | string | readonly ConfigValue[] | { readonly [key: string]: ConfigValue };
@@ -64,16 +65,14 @@ export function ConfigVersioning({ versions: supplied }: { versions?: readonly C
     const changed = before === undefined || after === undefined ? before !== after : canonical(before) !== canonical(after);
     return {key,before,after,changed};
   }).filter(row => !changesOnly || row.changed);
-  return <WorkspaceContainer panels={[
-    { name: t("config.2"), initialWidth: "35%", content: <div style={{padding:"var(--nx-inset)"}}>
+  return <div className={s.adminReview} data-config-refinement><WorkspaceContainer panels={[
+    { name: t("config.2"), initialWidth: "42%", content: <div style={{padding:"var(--nx-inset)"}}>
       {!supplied&&<p>{t("config.metadataOnly")}</p>}
       {!versions ? <WorkspaceState state="empty">{t("config.3")}</WorkspaceState> :
         !ordered.length ? <WorkspaceState state="empty">{t("config.4")}</WorkspaceState> :
-        ordered.map(v => <div key={v.id} style={{borderBottom:"var(--nx-rule)",paddingBlock:"var(--nx-gap)"}}>
+        <table className={s.adminTable} aria-label={t("config.2")}><thead><tr><th scope="col">Version / category</th><th scope="col">Status</th><th scope="col">UTC</th></tr></thead><tbody>{ordered.map(v => <tr key={v.id} data-selected={selected?.id===v.id}><td>
           <Button variant="ghost" aria-pressed={selected?.id === v.id} onClick={() => {select(v.id);baseline("");}}>{t("config.5",{number:v.versionNumber,category:v.category})}</Button>
-          <Tag tone={v.status === "active" ? "done" : "neutral"}>{v.status}</Tag>
-          <div>{v.scope} · {v.author??t("config.unknown")}</div><time dateTime={v.timestamp} title={v.timestamp}>{formatUtc(v.timestamp)}</time>
-        </div>)}
+          <div>{v.scope} · {v.author??t("config.unknown")}</div></td><td><Tag tone={v.status === "active" ? "done" : "neutral"}>{v.status}</Tag></td><td><time dateTime={v.timestamp} title={v.timestamp}>{formatUtc(v.timestamp)}</time></td></tr>)}</tbody></table>
     </div> },
     { name: t("config.6"), content: <div style={{padding:"var(--nx-inset)",minWidth:0,overflowWrap:"anywhere"}}>
       {selected ? <>
@@ -86,7 +85,7 @@ export function ConfigVersioning({ versions: supplied }: { versions?: readonly C
         </select></label>
         {previous ? <>
           <label><input type="checkbox" checked={changesOnly} onChange={e => filter(e.target.checked)}/> {t("config.11")}</label>
-          <table style={{width:"100%",tableLayout:"fixed",borderCollapse:"collapse",textAlign:"left"}}>
+          <table className={s.adminTable}>
             <thead><tr><th scope="col">{t("config.12")}</th><th scope="col">{t("config.13",{number:previous.versionNumber})}</th><th scope="col">{t("config.13",{number:selected.versionNumber})}</th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.key} style={{borderTop:"var(--nx-rule)",verticalAlign:"top"}}>
               <th scope="row">{row.key}{row.changed && <div><Tag tone="warning">{t("config.14")}</Tag></div>}</th>
@@ -101,5 +100,5 @@ export function ConfigVersioning({ versions: supplied }: { versions?: readonly C
       </div>
       <p>{t("config.21")}</p>
     </div> }
-  ]}/>;
+  ]}/></div>;
 }

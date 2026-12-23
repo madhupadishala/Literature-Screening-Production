@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslation, type MessageKey } from "@/lib/i18n";
-import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Workspace";
+import { useTranslation } from "@/lib/i18n";
+import { WorkspaceState } from "@/components/ui/shell/Workspace";
 import { Button } from "@/components/ui/primitives/Button";
-import { Tag } from "@/components/ui/operational/Controls";
+import { Grid, type Column } from "@/components/ui/operational/Grid";
+import s from "@/components/ui/operational/operations.module.css";
 
 const categories = [
   { key: "overdue", label: "dashboard.1" },
@@ -50,32 +51,24 @@ export function Dashboard({ snapshot: supplied }: { snapshot?: DashboardSnapshot
   if(!snapshot)return <div role={failed?"alert":"status"}>{t(failed?"dashboard.error":"dashboard.loading")} {failed&&<Button onClick={reload}>{t("dashboard.retry")}</Button>}</div>;
   const active = categories.find(item => item.key === category)!;
   const queue = snapshot?.categories[category];
-  return <WorkspaceContainer panels={[
-    { name: t("dashboard.6"), initialWidth: "23%", content: <div style={{padding:"var(--nx-inset)"}}>
-      <h2>{t("dashboard.7")}</h2>
-      {!supplied&&<Button onClick={reload}>{t("dashboard.refresh")}</Button>}
-      <p>{snapshot ? t("dashboard.8",{asOf:formatUtc(snapshot.asOf)}) : t("dashboard.9")}</p>
-      {categories.map(item => {
-        const metric = snapshot?.categories[item.key];
-        return <div key={item.key} style={{borderBottom:"var(--nx-rule)",paddingBlock:"var(--nx-gap)"}}>
-          <Button variant="ghost" aria-pressed={category === item.key} onClick={() => select(item.key)}>{t(item.label)}</Button>
-          <Tag tone={metric && metric.count > 0 ? "warning" : "neutral"}>{metric ? metric.count : t("dashboard.10")}</Tag>
-        </div>;
-      })}
-    </div> },
-    { name: t("dashboard.11"), content: <div style={{padding:"var(--nx-inset)"}}>
+  const columns: Column<DashboardException>[] = [
+    {key:"title",label:t("dashboard.15"),width:320,text:r=>r.title,render:r=><span title={r.id}>{r.title}</span>},
+    {key:"detail",label:t("dashboard.16"),width:300,text:r=>r.detail},
+    {key:"owner",label:t("dashboard.17"),width:180,text:r=>r.owner??t("dashboard.19")},
+    {key:"due",label:t("dashboard.18"),width:170,text:r=>r.dueAt?formatUtc(r.dueAt):t("dashboard.19")},
+    {key:"id",label:"Record ID",width:160,text:r=>r.id}
+  ];
+  return <div className={s.adminReview} data-dashboard-refinement>
+    <div className={s.adminToolbar}><span>{t("dashboard.8",{asOf:formatUtc(snapshot.asOf)})}</span>{!supplied&&<Button onClick={reload}>{t("dashboard.refresh")}</Button>}</div>
+    <div className={s.exceptionStrip} role="group" aria-label={t("dashboard.6")}>
+      {categories.map(item=>{const metric=snapshot.categories[item.key];return <button type="button" key={item.key} aria-pressed={category===item.key} onClick={()=>select(item.key)}><span>{t(item.label)}</span><strong>{metric?metric.count:t("dashboard.10")}</strong></button>})}
+    </div>
+    <section className={s.adminSection} aria-label={t("dashboard.11")}>
       <h2>{t(active.label)}</h2>
-      {!queue ? <WorkspaceState state="empty">{t("dashboard.12")}</WorkspaceState> :
-        queue.items.length === 0 ? <WorkspaceState state="empty">{queue.count === 0 ? t("dashboard.13") : t("dashboard.14")}</WorkspaceState> :
-        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",textAlign:"left"}}>
-          <thead><tr>{["dashboard.15","dashboard.16","dashboard.17","dashboard.18"].map(label => <th key={label} scope="col">{t(label as MessageKey)}</th>)}</tr></thead>
-          <tbody>{queue.items.map(item => <tr key={item.id} style={{borderTop:"var(--nx-rule)"}}>
-            <td>{item.title}<div>{item.id}</div></td><td>{item.detail}</td><td>{item.owner ?? t("dashboard.19")}</td><td>{item.dueAt ? formatUtc(item.dueAt) : t("dashboard.19")}</td>
-          </tr>)}</tbody>
-        </table></div>}
+      {!queue?<WorkspaceState state="empty">{t("dashboard.12")}</WorkspaceState>:!queue.items.length?<WorkspaceState state="empty">{queue.count===0?t("dashboard.13"):t("dashboard.14")}</WorkspaceState>:<Grid label={t(active.label)} rows={[...queue.items]} columns={columns} commands={()=>[]} rowHeight={26} resetKey={category}/>}
       {category==="disagreement"&&<p>{t("dashboard.disagreementScope")}</p>}
       {category==="qcPending"&&<p>{t("dashboard.pendingScope")}</p>}
-      {queue && <p>{t("dashboard.20",{shown:queue.items.length,total:queue.count})}</p>}
-    </div> }
-  ]}/>;
+      {queue&&<p>{t("dashboard.20",{shown:queue.items.length,total:queue.count})}</p>}
+    </section>
+  </div>;
 }
