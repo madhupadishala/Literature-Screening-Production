@@ -21,10 +21,10 @@ export function Section({ number, title, open, toggle, children, summary, action
 }
 
 export function Select({label, options, disabledOptions=[], ...props}:ComponentProps<"select"> & {
-  label:string; options:readonly string[]; disabledOptions?:string[];
+  label:string; options:readonly (string | {value:string;label:string})[]; disabledOptions?:string[];
 }) {
   return <label className={s.select}>{label}
-    <select {...props}>{options.map(x=><option key={x} disabled={disabledOptions.includes(x)}>{x}</option>)}</select>
+    <select {...props}>{options.map(x=>{const value=typeof x==="string"?x:x.value;return <option key={value} value={value} disabled={disabledOptions.includes(value)}>{typeof x==="string"?x:x.label}</option>})}</select>
   </label>;
 }
 

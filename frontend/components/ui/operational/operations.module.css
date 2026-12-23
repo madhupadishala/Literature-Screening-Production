@@ -8,8 +8,7 @@
 .ribbon>button:first-child:hover:not(:disabled),.ribbon>button:first-child:active:not(:disabled) {background:var(--nx-selected);color:var(--nx-ink)}
 .ribbon>button:first-child:focus-visible {outline-offset:-2px;color:var(--nx-ink)}
 .ribbon>button span:last-child:not(:first-child){font-weight:400;color:var(--nx-muted)}
-.select {min-width:0}
-.select {font-weight:var(--nx-medium);display:grid;gap:var(--nx-gap)}
+.select {min-width:0;font-weight:var(--nx-medium);display:grid;gap:var(--nx-gap)}
 .select select,.multi textarea {min-width:0;width:100%;font:400 var(--nx-text) var(--nx-font);color:inherit;background:var(--nx-surface);border:1px solid var(--nx-outline);border-radius:0;height:var(--nx-control);padding:0 var(--nx-gap)}
 .select select:disabled {color:var(--nx-muted);background:var(--nx-section)}
 .multi {display:flex}
@@ -35,3 +34,30 @@
  .side {flex:1!important;min-width:0!important;max-width:100%!important}
 }
 @media(max-width:48rem),(pointer:coarse){.section,.dialog{--nx-control:var(--nx-touch)}}
+
+/* Shared foundation; existing screen consumers migrate separately. */
+.standardRibbon {display:flex;align-items:center;min-height:max(26px,var(--nx-control));background:var(--nx-section);border-bottom:var(--nx-rule);min-width:0}
+.standardRibbon[data-child=true] {min-height:22px;background:var(--nx-canvas)}
+.standardRibbon>button,.ribbonStatic {flex:1;display:flex;align-items:center;justify-content:flex-start;gap:var(--nx-gap);min-width:0;padding-inline:var(--nx-inset);text-align:left;color:var(--nx-ink);font-weight:var(--nx-semibold)}
+.standardRibbon>button:focus-visible {outline-offset:-2px}
+.ribbonTitle,.ribbonSummary {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ribbonSummary {font-weight:400;color:var(--nx-muted)}
+.ribbonActions {display:flex;align-items:center;flex:none}
+.assessmentScroll,.worklist {min-width:0;overflow:auto;scrollbar-gutter:stable}
+.assessmentTable {width:100%;border-spacing:0;table-layout:fixed;font-size:var(--nx-text)}
+.assessmentTable th,.assessmentTable td {text-align:left;vertical-align:top;padding:var(--nx-gap) var(--nx-inset);border-bottom:var(--nx-rule);overflow-wrap:anywhere}
+.assessmentTable thead th {background:var(--nx-section);position:sticky;top:0;z-index:1}
+.assessmentTable tbody th {font-weight:var(--nx-medium)}
+.assessmentTable td[data-invalid=true] {outline:1px solid var(--nx-error);outline-offset:-1px}
+.assessmentCell {display:flex;align-items:flex-start;gap:var(--nx-gap);min-width:0}
+.assessmentCell>* {min-width:0;max-width:100%}
+.worklist {display:flex;flex-direction:column}
+.worklist>button {flex:none;width:100%;min-height:max(30px,var(--nx-control));justify-content:flex-start;align-items:flex-start;flex-direction:column;gap:var(--nx-gap);padding:var(--nx-gap) var(--nx-inset);border-bottom:var(--nx-rule);text-align:left;color:var(--nx-ink);white-space:normal}
+.worklist>button[aria-pressed=true] {background:var(--nx-selected)}
+.worklist>button:focus-visible {outline-offset:-2px}
+.worklistLabel,.worklistMeta {max-width:100%;overflow-wrap:anywhere}
+.worklistMeta,.operationalMeta {font-size:var(--nx-text-compact);color:var(--nx-muted)}
+.operationalHeading {font-size:var(--nx-text-standard);font-weight:var(--nx-semibold);margin:0 0 var(--nx-gap)}
+.operationalLabel {font-size:var(--nx-text);font-weight:var(--nx-medium)}
+.operationalBody {font-size:var(--nx-text);min-width:0;overflow-wrap:anywhere}
+@media(max-width:48rem),(pointer:coarse){.standardRibbon,.worklist{--nx-control:var(--nx-touch)}}
