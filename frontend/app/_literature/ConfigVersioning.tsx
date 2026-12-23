@@ -72,7 +72,7 @@ export function ConfigVersioning({ versions: supplied }: { versions?: readonly C
         !ordered.length ? <WorkspaceState state="empty">{t("config.4")}</WorkspaceState> :
         <table className={s.adminTable} aria-label={t("config.2")}><thead><tr><th scope="col">Version / category</th><th scope="col">Status</th><th scope="col">UTC</th></tr></thead><tbody>{ordered.map(v => <tr key={v.id} data-selected={selected?.id===v.id}><td>
           <Button variant="ghost" aria-pressed={selected?.id === v.id} onClick={() => {select(v.id);baseline("");}}>{t("config.5",{number:v.versionNumber,category:v.category})}</Button>
-          <div>{v.scope} · {v.author??t("config.unknown")}</div></td><td><Tag tone={v.status === "active" ? "done" : "neutral"}>{v.status}</Tag></td><td><time dateTime={v.timestamp} title={v.timestamp}>{formatUtc(v.timestamp)}</time></td></tr>)}</tbody></table>
+          <div>{v.scope} · {v.author??t("config.unknown")}</div></td><td><Tag tone={v.status === "active" ? "done" : "neutral"}>{v.status}</Tag></td><td><time dateTime={v.timestamp} title={v.timestamp}>{formatUtc(v.timestamp)}</time></td></tr>)}</tbody></table>}
     </div> },
     { name: t("config.6"), content: <div style={{padding:"var(--nx-inset)",minWidth:0,overflowWrap:"anywhere"}}>
       {selected ? <>
