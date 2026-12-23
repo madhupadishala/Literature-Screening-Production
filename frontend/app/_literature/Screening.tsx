@@ -9,7 +9,7 @@ import { Notice } from "@/components/ui/feedback/Feedback";
 import { Tag, CompactInput, CompactSelect, CompactText, CompactDisclosure, CompactMultiSelect } from "@/components/ui/operational/Controls";
 import { Grid, type Column } from "@/components/ui/operational/Grid";
 import type { HumanAssessment, QCField } from "@/lib/literature/screening/screening-workflow-types";
-import { VerificationControl, EvidenceIcon, AssessmentProgress, AssessmentActions, AssessmentFieldLink, EvidenceRationale, EvidenceText } from "@/components/ui/operational/AssessmentIntelligence";
+import { LocalCopilot, type LocalProposal, VerificationControl, EvidenceIcon, AssessmentProgress, AssessmentActions, AssessmentFieldLink, EvidenceRationale, EvidenceText } from "@/components/ui/operational/AssessmentIntelligence";
 import { SectionRibbon } from "@/components/ui/operational/SectionRibbon";
 import { AssessmentTable } from "@/components/ui/operational/AssessmentTable";
 import { OperationalHeading, OperationalMeta } from "@/components/ui/operational/OperationalTypography";
@@ -143,6 +143,30 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
     setDrafts(old=>({...old,[draftKey]:{...(old[draftKey]??original),[key]:{...(old[draftKey]??original)[key],...patch}}}));
   }
   function change(key:FieldKey,value:unknown){update(key,{value,verified:false,correctionReason:null});}
+  function proposeLocal(instruction:string):LocalProposal[]{
+    const proposals:LocalProposal[]=[];
+    for(const clause of instruction.split(";").map(v=>v.trim()).filter(Boolean)){
+      let key:FieldKey;let value:unknown;let m:RegExpMatchArray|null;
+      if((m=clause.match(/^(?:set|change)(?: the)? country(?: of incidence)? to (.+)$/i))){key="countriesOfIncidence";value=[m[1].trim()];}
+      else if(/^(?:request full text|set full text required to yes)$/i.test(clause)){key="fullTextRequired";value="YES";}
+      else if((m=clause.match(/^set full text required to (no|unresolved)$/i))){key="fullTextRequired";value=m[1].toUpperCase();}
+      else if((m=clause.match(/^(?:set|change)(?: the)? screening decision to (include|exclude|review)$/i))){key="screeningDecision";value=m[1].toUpperCase();}
+      else if((m=clause.match(/^set (?:qc )?rationale to (.+)$/i))){key="qcRationale";value=m[1].trim();}
+      else if((m=clause.match(/^(?:set|mark|change) causality (?:to|as) (related|not related|possible|not assessable)$/i))){
+        key="causality";const entries=draft.causality.value;
+        if(entries?.length!==1||!entries[0].patientId||!entries[0].productId||!entries[0].eventId)throw Error("Causality requires one existing patient–product–event entry. Edit the structured field first.");
+        value=[{...entries[0],assessment:m[1].toUpperCase().replaceAll(" ","_")}];
+      }else throw Error("Unsupported or ambiguous instruction: "+clause);
+      if(proposals.some(p=>p.key===key))throw Error("Specify each field only once.");
+      if(JSON.stringify(draft[key].value)!==JSON.stringify(value))proposals.push({key,label:definitions.find(d=>d.key===key)!.label,before:draft[key].value,after:value});
+    }
+    return proposals;
+  }
+  function applyLocal(changes:LocalProposal[],instruction:string){
+    if(!supplied||busy||!editable||!instruction.trim()||changes.some(p=>JSON.stringify(draft[p.key as FieldKey].value)!==JSON.stringify(p.before)))return false;
+    setDrafts(old=>{const next={...(old[draftKey]??original)};for(const p of changes)Object.assign(next,{[p.key]:{value:p.after,verified:false,correctionReason:instruction}});return {...old,[draftKey]:next};});
+    return true;
+  }
   async function submit(mode:"draft"|"submit"){
     if(busy||!editable||message==="screening.conflict")return;
     if(definitions.some(d=>JSON.stringify(draft[d.key].value)!==JSON.stringify(original[d.key].value)&&!draft[d.key].correctionReason?.trim())){setMessage("screening.validation");return;}
@@ -194,6 +218,7 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       <div className={shared.qcArticleMeta}>{record.evidence.filter(e=>e.id==="abstract").map(e=><EvidenceIcon key={e.id} label={e.label} onClick={()=>showEvidence(e.id)}/>)}<Tag>{t("screening.5",{version:record.aiVersion})}</Tag><OperationalMeta>{t("screening.reviewState",{status:record.reviewStatus??"—",version:record.reviewVersion??"—"})}</OperationalMeta></div>
       <OperationalMeta>{supplied?"Synthetic preview · Local draft only · No backend writes":t("screening.editScope")}</OperationalMeta>
       <AssessmentProgress total={definitions.length} reviewed={reviewed} corrected={corrected}/>
+      {supplied&&<LocalCopilot key={draftKey} propose={proposeLocal} apply={applyLocal} disabled={busy||!editable}/> }
       <SectionRibbon number="2.1" title="AI briefing" open={briefOpen} toggle={()=>setBriefOpen(v=>!v)}/>
       {briefOpen&&<OperationalMeta>{record.fields.find(f=>f.id==="decision")?.rationale??"No AI briefing supplied. Review the original assessment and linked source."}</OperationalMeta>}
       </div>
