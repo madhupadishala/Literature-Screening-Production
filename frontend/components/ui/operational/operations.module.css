@@ -141,3 +141,13 @@ section:has(> div > .intelligenceWorkspace)>div:has(> .intelligenceWorkspace):no
 .intelligenceWorkspace :is(input,select,textarea):focus{border-color:#525252;box-shadow:none;outline:2px solid #525252;outline-offset:-2px}
 @media(forced-colors:active){.intelligenceWorkspace :is(input,select,textarea,summary,button):focus-visible{outline-color:Highlight}}
 @media(max-width:48rem),(pointer:coarse){section:has(> div > .intelligenceWorkspace){height:max(24rem,70dvh)}}
+
+/* Evidence navigation: highlight only explicitly linked source excerpts. */
+.evidencePassage{display:inline;padding:0;border:0;background:transparent;text-align:left;font:inherit;color:inherit;cursor:pointer;white-space:pre-wrap}
+.evidencePassage mark{background:#fff0b3;color:#262626;box-decoration-break:clone}
+.evidencePassage[aria-pressed=true] mark{background:#ffe08a}
+.evidencePassage:focus-visible,.passageNav button:focus-visible{outline:2px solid #525252;outline-offset:2px}
+.passageNav{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
+.assessmentTable tr[data-linked=true]>th{box-shadow:inset 2px 0 #b28622}
+.assessmentTable tr[data-active=true]>th{background:#e8e8e8}
+.impactHint{font-size:11px;color:inherit;border:1px solid #a18446;padding:0 3px;white-space:normal}

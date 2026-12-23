@@ -26,7 +26,7 @@ export type ScreeningRecord = {
   workflowState?: string;
   humanAssessment?: HumanAssessment;
   revisions?: readonly AssessmentRevision[];
-  fields: readonly { id: string; label: string; ai: string | null; human: string | null; evidenceIds: readonly string[]; rationale?: string | null; verified?: boolean }[];
+  fields: readonly { id: string; label: string; ai: string | null; human: string | null; evidenceIds: readonly string[]; rationale?: string | null; verified?: boolean; contradictoryEvidenceIds?: readonly string[] }[];
   evidence: readonly { id: string; label: string; text: string; sourceUrl?: string }[];
 };
 
@@ -47,6 +47,7 @@ const definitions:readonly {key:FieldKey;label:string;group:string;source:string
  {key:"screeningDecision",label:"Screening decision",group:"Final disposition",source:"decision",options:["INCLUDE","EXCLUDE","REVIEW"]},
  {key:"qcRationale",label:"QC rationale",group:"Final disposition",source:"review-note"}
 ];
+const impactMap:Partial<Record<FieldKey,readonly FieldKey[]>>={suspectProducts:["causality","icsrValidity","screeningDecision"],safetyInformation:["causality","icsrValidity","screeningDecision"],patients:["causality","icsrValidity"],causality:["icsrValidity"],inclusionCriteria:["screeningDecision"],exclusionReason:["screeningDecision"]};
 function initialAssessment(record:ScreeningRecord):HumanAssessment{
  if(record.humanAssessment?.schemaVersion===1)return record.humanAssessment;
  const result={schemaVersion:1} as HumanAssessment;
@@ -121,7 +122,17 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
   const draftKey=JSON.stringify([record.id,record.screeningResultId,record.reviewVersion]);
   const original=initialAssessment(record);
   const draft = drafts[draftKey] ?? original;
-  const focusedField=record.fields.find(f=>f.id===selectedField);
+  const fieldFor=(d:typeof definitions[number])=>record.fields.find(f=>f.id===d.source||f.id===d.key||(d.key==="safetyInformation"&&f.id==="safety"));
+  const focusedDefinition=definitions.find(d=>d.key===selectedField);
+  const focusedField=focusedDefinition?fieldFor(focusedDefinition):undefined;
+  const passages=record.evidence.filter(e=>focusedField?.evidenceIds.includes(e.id)&&e.text.trim());
+  const passageIndex=passages.findIndex(e=>e.id===evidenceId);
+  const linkedFields=definitions.filter(d=>evidence&&fieldFor(d)?.evidenceIds.includes(evidence.id));
+  const impacted=definitions.filter(d=>definitions.some(source=>impactMap[source.key]?.includes(d.key)&&JSON.stringify(draft[source.key].value)!==JSON.stringify(original[source.key].value)));
+  function chooseField(d:typeof definitions[number],id?:string){
+    setSelectedField(d.key);
+    showEvidence(id??record.evidence.find(e=>fieldFor(d)?.evidenceIds.includes(e.id)&&e.text.trim())?.id);
+  }
   const corrected=definitions.filter(d=>JSON.stringify(draft[d.key].value)!==JSON.stringify(original[d.key].value)).length;
   const reviewed=definitions.filter(d=>draft[d.key].verified).length;
   const draftSnapshot=JSON.stringify(draft);
@@ -187,15 +198,15 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       {briefOpen&&<OperationalMeta>{record.fields.find(f=>f.id==="decision")?.rationale??"No AI briefing supplied. Review the original assessment and linked source."}</OperationalMeta>}
       </div>
       <div className={shared.intelligenceContent}>
-      <AssessmentTable collapsibleGroups label={t("screening.4")} fieldLabel={t("screening.7")} columns={[{id:"ai",label:t("screening.8")},{id:"human",label:t("screening.9")}]} rows={definitions.map(d=>{
- const field=record.fields.find(f=>f.id===d.source);
+      <AssessmentTable key={record.id} activeRowId={selectedField} collapsibleGroups label={t("screening.4")} fieldLabel={t("screening.7")} columns={[{id:"ai",label:t("screening.8")},{id:"human",label:t("screening.9")}]} rows={definitions.map(d=>{
+ const field=fieldFor(d);
  const current=draft[d.key];
  const changed=JSON.stringify(current.value)!==JSON.stringify(original[d.key].value);
  const disabled=busy||!editable;
  const options=d.options?[...new Set([...d.options,...(typeof current.value==="string"?[current.value]:[])])]:undefined;
  const structured=d.structured&&Array.isArray(current.value)?current.value as unknown as Record<string,string|null>[]:[];
  const keys=d.key==="patients"?["patientId","information","identifiability"]:d.key==="causality"?["patientId","productId","eventId","assessment"]:["patientId","assessment"];
- return {id:d.key,group:d.group,label:<span className={shared.qcFieldLabel}><AssessmentFieldLink label={d.label} active={selectedField===d.source} onSelect={()=>{setSelectedField(d.source);showEvidence(field?.evidenceIds.find(id=>record.evidence.some(e=>e.id===id)));}}/>{field?.evidenceIds.map(id=>{const item=record.evidence.find(e=>e.id===id);return item?<EvidenceIcon key={id} label={d.label+": "+item.label} onClick={()=>{setSelectedField(d.source);showEvidence(id);}}/>:null;})}</span>,cells:[{content:field?.ai??<span className={shared.operationalMeta} title="AI assessment not supplied">—</span>},{editable:editable,content:<div className={shared.qcEditor}>
+ return {id:d.key,group:d.group,highlighted:linkedFields.some(f=>f.key===d.key),label:<span className={shared.qcFieldLabel}><AssessmentFieldLink label={d.label} active={selectedField===d.key} onSelect={()=>chooseField(d)}/>{field?.evidenceIds.map(id=>{const item=record.evidence.find(e=>e.id===id);return item?<EvidenceIcon key={id} label={d.label+": "+item.label} onClick={()=>chooseField(d,id)}/>:null;})}{impacted.some(f=>f.key===d.key)&&<span className={shared.impactHint} title="Related assessment changed; reassess this field without changing its value">Reassess</span>}</span>,cells:[{content:field?.ai??<span className={shared.operationalMeta} title="AI assessment not supplied">—</span>},{editable:editable,content:<div className={shared.qcEditor}>
  <div className={shared.qcInline}>
  {d.structured?<CompactDisclosure label={d.label+" details"} summary={structured.length?structured.map(row=>d.key==="patients"?[row.patientId,row.information].filter(Boolean).join(" · "):[row.patientId,row.productId,row.eventId,row.assessment].filter(Boolean).join(" / ")).join("; "):"No entries — expand"}>{structured.map((row,i)=><div key={i} className={shared.qcStructuredRow}>{keys.map(k=>k==="assessment"?<select key={k} aria-label={d.label+" "+k+" "+(i+1)} disabled={disabled} value={row[k]??""} onChange={e=>change(d.key,structured.map((v,j)=>j===i?{...v,[k]:e.target.value}:v))}><option value="">Select</option>{[...new Set([...(d.key==="causality"?["RELATED","NOT_RELATED","POSSIBLE","NOT_ASSESSABLE"]:["VALID","INVALID","UNRESOLVED"]),row[k]??""])].filter(Boolean).map(v=><option key={v}>{v}</option>)}</select>:<CompactInput key={k} aria-label={d.label+" "+k+" "+(i+1)} placeholder={k} disabled={disabled} value={row[k]??""} onChange={e=>change(d.key,structured.map((v,j)=>j===i?{...v,[k]:e.target.value}:v))}/>)}<button type="button" disabled={disabled} onClick={()=>change(d.key,structured.filter((_,j)=>j!==i))} aria-label="Remove entry">×</button></div>)}<Button variant="secondary" disabled={disabled} onClick={()=>change(d.key,[...structured,Object.fromEntries(keys.map(k=>[k,""]))])}>{d.key==="patients"?"Add patient":d.key==="causality"?"Add patient–product–event":"Add patient validity"}</Button><Button variant="secondary" disabled={disabled} onClick={()=>change(d.key,null)}>Not reported</Button></CompactDisclosure>:
  d.multiple?<CompactMultiSelect label={d.label} disabled={disabled} values={Array.isArray(current.value)?current.value.filter((v):v is string=>typeof v==="string"):[]} items={field?.ai?[field.ai]:[]} change={values=>change(d.key,values)}/>:
@@ -217,9 +228,13 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       </div>
     </> },
     { name: t("screening.15"), content: <>
-      {focusedField&&<EvidenceRationale field={focusedField.label} decision={focusedField.ai} rationale={focusedField.rationale}/>}
+      {focusedDefinition&&<EvidenceRationale field={focusedDefinition.label} decision={focusedField?.ai??null} rationale={focusedField?.rationale}>
+        <div role="status">{passages.length?("Linked source excerpt "+(passageIndex+1)+" of "+passages.length+" · "+(evidence?.label??"")):"No supporting passage supplied."}</div>
+        {focusedField?.contradictoryEvidenceIds?.some(id=>passages.some(p=>p.id===id))&&<div className={shared.impactHint}>Contradictory evidence flagged by source assessment — review both passages.</div>}
+        {passages.length>1&&<div className={shared.passageNav}><Button variant="secondary" disabled={passageIndex<=0} onClick={()=>showEvidence(passages[passageIndex-1]?.id)}>Previous</Button><Button variant="secondary" disabled={passageIndex>=passages.length-1} onClick={()=>showEvidence(passages[passageIndex+1]?.id)}>Next</Button></div>}
+      </EvidenceRationale>}
       {evidence?<div className={shared.body}>
-      <OperationalHeading level={3}>{evidence.label}</OperationalHeading><EvidenceText text={evidence.text}/>
+      <OperationalHeading level={3}>{evidence.label}</OperationalHeading><EvidenceText text={evidence.text} quote={linkedFields.length?evidence.text:undefined} active={!!focusedDefinition&&linkedFields.some(d=>d.key===focusedDefinition.key)} onSelect={linkedFields.length?()=>setSelectedField(linkedFields[0].key):undefined}/>{linkedFields.length>0&&<div className={shared.passageNav} aria-label="Linked assessment fields">{linkedFields.map(d=><AssessmentFieldLink key={d.key} label={d.label} active={selectedField===d.key} onSelect={()=>chooseField(d,evidence.id)}/>)}</div>}
       {evidence.sourceUrl?.startsWith("https://")&&<a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}
       </div>:<WorkspaceState state="empty">{t("screening.17")}</WorkspaceState>}
     </> },
