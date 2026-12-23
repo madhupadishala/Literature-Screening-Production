@@ -14,10 +14,14 @@ export async function POST(request: NextRequest): Promise<Response> {
   try {
     const principal = await requireWorkspaceModulePermission(request, NEXUS_MODULES.LITERATURE, PERMISSIONS.MEDICAL_REVIEW);
     const body = await request.json();
+    if (typeof body?.expectedVersion !== "number" || !Number.isInteger(body.expectedVersion) || body.expectedVersion < 0) {
+      return Response.json({ error: "A non-negative expectedVersion is required." }, { status: 400 });
+    }
     await saveMedicalReview({
       principal,
       workspaceId: String(body.workspaceId || ""),
       status: body.status,
+      expectedVersion: body.expectedVersion,
       finalDecision: String(body.finalDecision || ""),
       comments: String(body.comments || ""),
       reason: String(body.reason || ""),
