@@ -77,7 +77,10 @@ try {
           await inViewport(save);await inViewport(submit);await inViewport(reload);
         }
         if(route==='medical-review'){
-          await page.getByRole('columnheader',{name:'Record ID',exact:true}).waitFor();
+          const worklist=page.getByRole('table').filter({has:page.getByRole('button',{name:/^Record ID(?: [↑↓])?$/})});
+          await worklist.waitFor();
+          await worklist.getByRole('columnheader').filter({has:page.getByRole('button',{name:/^Record ID(?: [↑↓])?$/})}).waitFor();
+          await worklist.getByRole('row').filter({hasText:'demo-med-0'}).waitFor();
           const footer=page.locator('[class*="intelligenceActions"]').first();
           await footer.waitFor();
           const box=await footer.boundingBox();
