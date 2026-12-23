@@ -10,12 +10,11 @@
 .query {display:block;background:var(--nx-canvas);white-space:pre-wrap;padding:var(--nx-inset);font-family:var(--nx-id)}
 .work {--grid-height:max(340px,calc(100dvh - 375px));--fixed-height:var(--grid-height)}
 .detail {padding:var(--nx-inset)}
-.detail h3 {margin:var(--nx-gap) 0;font-size:var(--nx-text-standard)}
 .detail dl {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:var(--nx-gap)}
 .detail dt {color:var(--nx-muted)}
 .detail dd {margin:0}
 .compare {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--nx-inset)}
 .detail label {display:block;margin-block:var(--nx-inset)}
-.detail p {white-space:pre-line}
+.evidenceText {white-space:pre-line;margin-block:var(--nx-gap)}
 @media(max-width:1050px){.fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}.bar>*{flex:1 1 115px}.page{padding:0}.compare{display:block}}

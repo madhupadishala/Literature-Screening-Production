@@ -1,15 +1,27 @@
 "use client";
 import {useTranslation, type MessageKey} from "@/lib/i18n";
-import {useEffect,useMemo,useState,useRef,useSyncExternalStore} from "react";
+import {useEffect,useMemo,useState,useRef,useSyncExternalStore,useId,type ReactNode} from "react";
 import {Button} from "@/components/ui/primitives/Button";
 import {Notice} from "@/components/ui/feedback/Feedback";
 import {Input} from "@/components/ui/forms/Fields";
-import {Section,Select,Dialog,Tag,Split} from "@/components/ui/operational/Controls";
+import {Select,Dialog,Tag,Split} from "@/components/ui/operational/Controls";
 import {Grid,type Column,type Command} from "@/components/ui/operational/Grid";
 import {Search} from "./Search";
 import {Evidence,type View} from "./Evidence";
 import {access,requests,stages,type Article,type SearchResult,type HitsPort,type Operation,type Preview} from "./model";
 import s from "./hits.module.css";
+import shared from "@/components/ui/operational/operations.module.css";
+import {SectionRibbon} from "@/components/ui/operational/SectionRibbon";
+import {FieldToolbar,FieldToolbarForm,FieldHint} from "@/components/ui/operational/FieldLayout";
+import {OperationalBody,OperationalLabel,OperationalMeta} from "@/components/ui/operational/OperationalTypography";
+
+function Section({number,title,summary,open,toggle,children}:{number:string;title:string;summary?:string;open:boolean;toggle:()=>void;children:ReactNode}){
+ const id=useId();
+ return <section aria-label={title} className={shared.section} data-child={number.includes(".")}>
+ <SectionRibbon {...{number,title,summary,open,toggle}} controls={id}/>
+ <div id={id} hidden={!open} className={shared.body}>{children}</div>
+ </section>;
+}
 
 const labelKeys: Record<string,MessageKey> = {"Article title":"hits.label1","DOI":"hits.label2","PMID":"hits.label3","Authors":"hits.label4","Primary author":"hits.label5","Journal":"hits.label6","Product":"hits.label7","Publication year":"hits.label8","Source / journal":"hits.label9","PMID / Source ID":"hits.label10","Transfer":"hits.label11","Sent":"hits.label12","Not sent":"hits.label13","Record scope":"hits.label14","Stage":"hits.label15","Country of incidence":"hits.label16","Unknown":"hits.label17","Primary product":"hits.label18","Full text":"hits.label19","FTA":"hits.label20","Owner":"hits.label21","Not reported":"hits.label22","Hits QC":"hits.label23","Next stage":"hits.label24","Source evidence":"hits.label25","Manual articles":"hits.label26","Hits Worklist":"hits.label27","Duplicate candidates":"hits.label28","Duplicate Search Results":"hits.label29","Update failed. Review ownership and the latest record version before retrying.":"hits.label30","Check duplicate":"hits.label31","Workspace-scoped lookup unavailable":"hits.label32","Authorized submission unavailable":"hits.label33","Update pending":"hits.label34","Restricted for this reviewer":"hits.label35","Already sent":"hits.label36","Review closed":"hits.label37","Send to Hits Worklist":"hits.label38","Self-assign":"hits.label39","Assign to user":"hits.label40","Update full text / FTA":"hits.label41","Resolve the processing failure first":"hits.label42","Manual Literature Search":"hits.label43","Assignment also sends to processing":"hits.label44","Transfer and assignment unavailable pending authorized handoff.":"hits.label45","No matching records.":"hits.label46","No search performed.":"hits.label47","Duplicate Search":"hits.label48","Duplicate Search Criteria":"hits.label49","Duplicate field":"hits.label50","Search current and archived records":"hits.label51","Source:ID or ID":"hits.label52","Title or identifier":"hits.label53","Candidates require comparison.":"hits.label54","Workspace-scoped archive search unavailable.":"hits.label55","No matching candidates.":"hits.label56","Enter criteria or check an article.":"hits.label57","Unavailable":"hits.label58","Find hits":"hits.label59","Find article, DOI, product…":"hits.label60","Workflow stage":"hits.label61","Retrieval origin":"hits.label62","Worklist unavailable. Authorized complete retrieval and clinical metadata are pending.":"hits.label63","Operational filtering unavailable":"hits.label64","Assign to reviewer":"hits.label65","Reviewer":"hits.label66","Full text access":"hits.label67","Full text request":"hits.label68","Updating…":"hits.label69","Assign":"hits.label70","Update":"hits.label71","Archived":"hits.label72","Current":"hits.label73","View Abstract":"hits.label74","View Article Details":"hits.label75","View Full Text":"hits.label76","Review Hits QC":"hits.label77","Source record ID":"hits.label78","All fields":"hits.label79","Current + archived":"hits.label80","Today":"hits.label81","All stages":"hits.label82","All origins":"hits.label83","All owners":"hits.label84","Manual":"hits.label85","Scheduled":"hits.label86","Me":"hits.label87","Unassigned":"hits.label88","Processing":"hits.label89"};
 type Area="manual"|"duplicate"|"work";
@@ -190,38 +202,38 @@ export function ProductHits({data:authorized,preview}:{data?:AuthorizedHitsData;
  <Section {...section("1",t("hits.label43"))}>
  <Search preview={preview} count={manual.rows.length} onResults={x=>{results(x);mark(new Set());if(panel?.area==="manual")show(undefined);inform("");fail("")}}>
  {manual.reports.map(x=><div role="status" key={x}>{x}</div>)}
- <div className={s.bar}>
- <b>{t("hits.selected",{count:chosen.length})}</b>
+ <FieldToolbar>
+ <OperationalLabel>{t("hits.selected",{count:chosen.length})}</OperationalLabel>
  <Button disabled={disable} onClick={()=>transfer(chosen)}>{t("hits.label38")}</Button>
  <Button disabled={disable} variant="secondary" onClick={()=>transfer(chosen,"Me")}>{t("hits.label39")}</Button>
  <Button disabled={disable} variant="secondary" onClick={()=>dialog({kind:"assign",rows:chosen,area:"manual"})}>{t("hits.label40")}</Button>
  <Button disabled={disable||chosen.length!==1} variant="ghost" onClick={()=>duplicate(chosen[0])}>{t("hits.label31")}</Button>
  <Button variant="ghost" disabled={!chosen.length} onClick={()=>mark(new Set())}>Clear selection</Button>
- <span className={s.hint}>{data?t("hits.label44"):t("hits.label45")}</span>
- </div>
+ <FieldHint>{data?t("hits.label44"):t("hits.label45")}</FieldHint>
+ </FieldToolbar>
  {grid("manual",manual.rows,manual.reports.length?t("hits.label46"):t("hits.label47"))}
  </Search></Section>
  <Section {...section("2",t("hits.label48"))}>
  <Section {...section("2.1",t("hits.label49"))}>
- <form className={s.bar} onSubmit={e=>{e.preventDefault();duplicate()}}>
+ <FieldToolbarForm onSubmit={e=>{e.preventDefault();duplicate()}}>
  <Select label={t("hits.label50")} value={field} options={fields} onChange={e=>choose(e.target.value)}/>
  <Input label={t("hits.label51")} required placeholder={field==="Source record ID"?t("hits.label52"):t("hits.label53")} id="duplicate" value={term} onChange={e=>find(e.target.value)}/>
  <Select label={t("hits.label14")} value={scope} options={scopes} onChange={e=>range(e.target.value)}/>
  <Button type="submit" disabled={!data||!term.trim()}>Find candidates</Button>
- <span className={s.hint}>{data?t("hits.label54"):t("hits.label55")}</span>
- </form></Section>
+ <FieldHint>{data?t("hits.label54"):t("hits.label55")}</FieldHint>
+ </FieldToolbarForm></Section>
  <Section {...section("2.2",t("hits.label29"),candidates?t("hits.candidates",{count:candidates.length}):"")}>
  {grid("duplicate",candidates??[],candidates?t("hits.label56"):t("hits.label57"))}
  </Section></Section>
  <Section {...section("3",t("hits.label27"),workReady?t("hits.count",{shown:visible.length,total:records.length}):t("hits.label58"))}>
- <div className={s.bar}>
+ <FieldToolbar>
  <Input id="hits-query" label={t("hits.label59")} type="search" placeholder={t("hits.label60")} disabled={!workReady} value={filter.search} onChange={e=>change({...filter,search:e.target.value})}/>
  <Select label={t("hits.label61")} options={filters} disabled={!data} value={filter.stage} onChange={e=>change({...filter,stage:e.target.value})}/>
  <Select label={t("hits.label62")} options={origins} disabled={!data} value={filter.origin} onChange={e=>change({...filter,origin:e.target.value})}/>
  <Select label={t("hits.label21")} options={[defaults.owner,"Me","Unassigned",...owners.filter(owner=>!preview||!["Me","Unassigned"].includes(owner))]} disabled={!data} value={filter.owner} onChange={e=>change({...filter,owner:e.target.value})}/>
- </div>
+ </FieldToolbar>
  {readState==="loading"?<div role="status">{t("hits.worklistLoading")}</div>:readState==="error"?<Notice>{t("hits.worklistError")} <Button onClick={()=>setRetry(n=>n+1)}>{t("hits.worklistRetry")}</Button></Notice>:<div className={s.work}>{grid("work",visible,t("hits.label46"))}</div>}
- <div className={s.bar}><span className={s.hint}>{workReady?t("hits.loaded",{count:visible.length}):t("hits.label64")}</span>{t("hits.actions")}</div>
+ <FieldToolbar><FieldHint>{workReady?t("hits.loaded",{count:visible.length}):t("hits.label64")}</FieldHint>{t("hits.actions")}</FieldToolbar>
  </Section>
  {modal&&<Dialog title={modal.kind==="assign"?t("hits.label65"):t("hits.label41")} close={()=>{if(!busy)dialog(undefined)}}>
  <form onSubmit={e=>{
@@ -231,11 +243,11 @@ export function ProductHits({data:authorized,preview}:{data?:AuthorizedHitsData;
     else submit({kind:"assign",row,owner})
   }else submit({kind:"update",row,access:access.find(x=>x===data.get("access")),fta:requests.find(x=>x===data.get("fta"))})
  }}>
- <p>{modal.rows.length===1?modal.rows[0].title:t("hits.selectedRecords",{count:modal.rows.length})}</p>
+ <OperationalBody>{modal.rows.length===1?modal.rows[0].title:t("hits.selectedRecords",{count:modal.rows.length})}</OperationalBody>
  {modal.kind==="assign"?<Select name="reviewer" label={t("hits.label66")} options={["Me",...reviewers]}/>:<>
  <Select name="access" label={t("hits.label67")} options={access} defaultValue={modal.rows[0].access}/>
  <Select name="fta" label={t("hits.label68")} options={requests} defaultValue={modal.rows[0].fta}/></>}
- <p>Changes require server authorization and current record version.</p>
+ <OperationalMeta>Changes require server authorization and current record version.</OperationalMeta>
  {error&&<Notice>{error}</Notice>}
  <Button type="submit" pending={busy?t("hits.label69"):undefined}>{modal.kind==="assign"?t("hits.label70"):t("hits.label71")}</Button>
  </form></Dialog>}
