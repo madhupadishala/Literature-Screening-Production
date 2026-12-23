@@ -387,22 +387,35 @@ export async function saveHitsReview(input: {
     const target = await client.query<{
       package_id: string;
       hits_result_id: string;
+      hits_qc_bypass_snapshot: boolean | null;
     }>(
       `
-        SELECT package.id AS package_id, hits.id AS hits_result_id
+        SELECT package.id AS package_id, hits.id AS hits_result_id,
+               package.hits_qc_bypass_snapshot
         FROM literature_packages package
         JOIN hits_results hits
           ON hits.package_id = package.id
          AND hits.tenant_id = package.tenant_id
+        JOIN literature_workflow_state workflow
+          ON workflow.package_id = package.id AND workflow.tenant_id = package.tenant_id
         WHERE package.tenant_id = $1
           AND package.id = $2
           AND hits.id = $3
-        FOR UPDATE OF package, hits
+          AND package.workspace_id = $4
+          AND package.environment = $5
+          AND package.finalized_at IS NULL AND package.archived_at IS NULL
+          AND workflow.workflow_state = 'HITS_REVIEW'
+          AND hits.id = (SELECT latest.id FROM hits_results latest
+            WHERE latest.tenant_id = package.tenant_id AND latest.package_id = package.id
+            ORDER BY latest.result_version DESC, latest.created_at DESC LIMIT 1)
+        FOR UPDATE OF package, hits, workflow
       `,
       [
         input.principal.tenantId,
         input.review.packageId,
         input.review.hitsResultId,
+        input.principal.workspaceId,
+        input.principal.environment,
       ],
     );
     if (!target.rows[0]) {
@@ -484,6 +497,7 @@ export async function saveHitsReview(input: {
         input.principal.tenantId,
         workflowState,
         JSON.stringify({
+          hitsQcBypassPolicy: target.rows[0].hits_qc_bypass_snapshot === true,
           hitsReviewStatus: input.review.status,
           hitsReviewDecision: decision,
           hitsReviewVersion: saved.rows[0].review_version,
@@ -511,6 +525,7 @@ export async function saveHitsReview(input: {
           decision,
           reviewVersion: saved.rows[0].review_version,
           workflowState,
+          hitsQcBypassPolicy: target.rows[0].hits_qc_bypass_snapshot === true,
           comments,
         }),
       ],
