@@ -87,6 +87,22 @@ try {
           assert.ok(box&&box.y>=0&&box.y+box.height<=viewport.height,'Medical Review footer outside viewport');
           assert.equal(await footer.getByRole('button').first().isDisabled(),true);
         }
+        if(route!=='product-hits'){
+          const center=page.locator('[class*="intelligenceWorkspace"]').first();
+          const evidence=page.locator('[class*="reviewEvidencePane"]').first();
+          const footer=center.locator('[class*="intelligenceActions"]');
+          const box=await center.boundingBox(), right=await evidence.boundingBox();
+          assert.ok(box&&right&&box.width>=460&&right.width>=200,'Review panel too narrow');
+          const actions=await footer.getByRole('button').all();
+          const positions=await Promise.all(actions.map(a=>a.boundingBox()));
+          assert.ok(positions.every(p=>p&&p.x>=0&&p.x+p.width<=viewport.width&&p.y>=0&&p.y+p.height<=viewport.height),'Review action clipped');
+          assert.ok(positions.every(p=>Math.abs(p.y-positions[0].y)<=2),'Review footer wrapped');
+          const history=evidence.locator('details').filter({has:page.locator('summary')}).first();
+          assert.equal(await history.evaluate(el=>el.open),false);
+          await history.locator('summary').click();
+          assert.equal(await history.evaluate(el=>el.open),true);
+          await history.locator('summary').click();
+        }
         assert.deepEqual(writes,[],'Synthetic preview attempted API writes');
         assert.deepEqual(errors,[],'Browser errors');
       } finally {

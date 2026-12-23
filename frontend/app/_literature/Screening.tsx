@@ -207,11 +207,11 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
   const sortColumn=columns.find(c=>c.key===sort.key)??columns[1];
   const ordered=[...records].sort((a,b)=>(sort.desc?-1:1)*sortColumn.text(a).localeCompare(sortColumn.text(b),undefined,{numeric:true})||a.id.localeCompare(b.id));
   return <WorkspaceContainer panels={[
-    { name: t("screening.3"), initialWidth: "23%", content: <Grid label={t("screening.3")} rows={ordered} columns={columns}
+    { name: t("screening.3"), initialWidth: "20%", content: <Grid label={t("screening.3")} rows={ordered} columns={columns}
       activeRowId={record.id} rowSelectionDisabled={busy} onRowSelect={r=>selectRecord(r.id)}
       sort={{...sort,change:key=>setSort(old=>({key,desc:old.key===key&&!old.desc}))}}
       commands={r=>[{label:t("screening.4"),run:()=>selectRecord(r.id),reason:busy?t("screening.saving"):undefined},...r.evidence.filter(e=>e.id==="abstract").map(e=>({label:e.label,reason:busy?t("screening.saving"):undefined,run:()=>{selectRecord(r.id);showEvidence(e.id);}}))]}/> },
-    { name: t("screening.4"), initialWidth: "46.2%", content: <>
+    { name: t("screening.4"), initialWidth: "52%", content: <>
       <div className={shared.intelligenceWorkspace}>
       <div className={shared.qcArticleHeader}>
       <OperationalHeading>{record.title}</OperationalHeading>
@@ -252,17 +252,16 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
       </AssessmentActions>
       </div>
     </> },
-    { name: t("screening.15"), content: <>
+    { name: t("screening.15"), content: <div className={shared.reviewEvidencePane}>{evidence?<div className={shared.body}>
+      <OperationalHeading level={3}>{evidence.label}</OperationalHeading><EvidenceText text={evidence.text} quote={linkedFields.length?evidence.text:undefined} active={!!focusedDefinition&&linkedFields.some(d=>d.key===focusedDefinition.key)} onSelect={linkedFields.length?()=>setSelectedField(linkedFields[0].key):undefined}/>{linkedFields.length>0&&<div className={shared.passageNav} aria-label="Linked assessment fields">{linkedFields.map(d=><AssessmentFieldLink key={d.key} label={d.label} active={selectedField===d.key} onSelect={()=>chooseField(d,evidence.id)}/>)}</div>}
+      {evidence.sourceUrl?.startsWith("https://")&&<a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}
+      </div>:<WorkspaceState state="empty">{t("screening.17")}</WorkspaceState>}
+    
       {focusedDefinition&&<EvidenceRationale field={focusedDefinition.label} decision={focusedField?.ai??null} rationale={focusedField?.rationale}>
         <div role="status">{passages.length?("Linked source excerpt "+(passageIndex+1)+" of "+passages.length+" · "+(evidence?.label??"")):"No supporting passage supplied."}</div>
         {focusedField?.contradictoryEvidenceIds?.some(id=>passages.some(p=>p.id===id))&&<div className={shared.impactHint}>Contradictory evidence flagged by source assessment — review both passages.</div>}
         {passages.length>1&&<div className={shared.passageNav}><Button variant="secondary" disabled={passageIndex<=0} onClick={()=>showEvidence(passages[passageIndex-1]?.id)}>Previous</Button><Button variant="secondary" disabled={passageIndex>=passages.length-1} onClick={()=>showEvidence(passages[passageIndex+1]?.id)}>Next</Button></div>}
       </EvidenceRationale>}
-      {evidence?<div className={shared.body}>
-      <OperationalHeading level={3}>{evidence.label}</OperationalHeading><EvidenceText text={evidence.text} quote={linkedFields.length?evidence.text:undefined} active={!!focusedDefinition&&linkedFields.some(d=>d.key===focusedDefinition.key)} onSelect={linkedFields.length?()=>setSelectedField(linkedFields[0].key):undefined}/>{linkedFields.length>0&&<div className={shared.passageNav} aria-label="Linked assessment fields">{linkedFields.map(d=><AssessmentFieldLink key={d.key} label={d.label} active={selectedField===d.key} onSelect={()=>chooseField(d,evidence.id)}/>)}</div>}
-      {evidence.sourceUrl?.startsWith("https://")&&<a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}
-      </div>:<WorkspaceState state="empty">{t("screening.17")}</WorkspaceState>}
-    </> },
-    { name: t("screening.18"), collapsed: true, initialWidth: "25%", content: <RevisionHistory key={record.id} revisions={(supplied?record.revisions:history?.id===record.id?history.revisions:undefined)?.map(revisionDisplay)} loading={!supplied&&(history?.id!==record.id||(!history.revisions&&!history.failed))} failed={!supplied&&history?.id===record.id&&history.failed} onRetry={()=>{setHistory(undefined);setHistoryRetry(n=>n+1);}}/> }
+      <details className={shared.reviewHistory}><summary>{t("screening.18")}</summary><RevisionHistory key={record.id} revisions={(supplied?record.revisions:history?.id===record.id?history.revisions:undefined)?.map(revisionDisplay)} loading={!supplied&&(history?.id!==record.id||(!history.revisions&&!history.failed))} failed={!supplied&&history?.id===record.id&&history.failed} onRetry={()=>{setHistory(undefined);setHistoryRetry(n=>n+1);}}/></details></div> }
   ]}/>;
 }
