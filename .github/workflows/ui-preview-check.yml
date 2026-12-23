@@ -1,0 +1,45 @@
+name: Synthetic UI preview
+on:
+  push:
+    branches: [feature/nexus-v3.2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXUS_SHELL_PREVIEW: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit && npm run build
+      - run: |
+          npm install --prefix /tmp/nexus-ui-check --no-package-lock --no-audit --no-fund playwright@1.58.2
+          /tmp/nexus-ui-check/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run synthetic browser smoke
+        run: |
+          mkdir -p preview-artifacts
+          npm run dev -- --hostname 127.0.0.1 --port 3000 > preview-artifacts/server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:3000/shell-preview/screening >/dev/null; then break; fi
+            sleep 2
+          done
+          PLAYWRIGHT_MODULE=/tmp/nexus-ui-check/node_modules/playwright/index.mjs node scripts/check-ui-preview.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-ui-preview
+          path: frontend/preview-artifacts/
