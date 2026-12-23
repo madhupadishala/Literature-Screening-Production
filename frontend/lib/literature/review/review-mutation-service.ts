@@ -72,8 +72,13 @@ async function getWorkspaceForUpdate(input: {
       AND package.tenant_id = workspace.tenant_id
      WHERE workspace.id = $1
        AND workspace.tenant_id = $2
+       AND package.workspace_id = $3
+       AND package.environment = $4
+       AND package.finalized_at IS NULL
+       AND package.archived_at IS NULL
+       AND package.status NOT IN ('FINALIZED', 'ARCHIVED')
      FOR UPDATE OF workspace, package`,
-    [input.workspaceId, input.principal.tenantId],
+    [input.workspaceId, input.principal.tenantId, input.principal.workspaceId, input.principal.environment],
   );
   if (!result.rows[0]) {
     throw new Error("Review workspace was not found in the active tenant.");
@@ -695,11 +700,16 @@ export async function saveMedicalReview(input: {
   workspaceId: string;
   status: "APPROVED" | "REVIEW_REQUIRED" | "EXCLUDED";
   finalDecision: string;
+  expectedVersion?: number;
   comments: string;
   reason: string;
   lock_token?: string;
   fencing_token?: string;
 }): Promise<void> {
+  if (typeof input.expectedVersion !== "number" ||
+      !Number.isInteger(input.expectedVersion) || input.expectedVersion < 0) {
+    throw new Error("A non-negative expected review version is required.");
+  }
   const audit = validateAuditReason(input.reason);
   if (!audit.valid) throw new Error(audit.message || "A specific audit reason is required.");
   if (!["APPROVED", "REVIEW_REQUIRED", "EXCLUDED"].includes(input.status)) {
@@ -723,6 +733,18 @@ export async function saveMedicalReview(input: {
     });
 
     await requireMutationLease(client,workspace.package_id,input.principal,"MEDICAL_REVIEW",{lock_token:input.lock_token??"",fencing_token:input.fencing_token??""});
+
+    if (workspace.status === "REVIEW_COMPLETE") {
+      throw new Error("Completed Review workspace cannot be edited.");
+    }
+    const workflow = await client.query<{ workflow_state: string }>(
+      `SELECT workflow_state FROM literature_workflow_state
+       WHERE package_id = $1 AND tenant_id = $2 FOR UPDATE`,
+      [workspace.package_id, input.principal.tenantId],
+    );
+    if (!["REVIEW_READY", "REVIEW_IN_PROGRESS"].includes(workflow.rows[0]?.workflow_state ?? "")) {
+      throw new Error("Package is not in an active Medical Review state.");
+    }
 
     if (workspace.patient_segmentation_status !== "COMPLETE") {
       throw new Error("Medical Review requires completed patient segmentation.");
@@ -761,7 +783,11 @@ export async function saveMedicalReview(input: {
        FOR UPDATE`,
       [input.principal.tenantId, workspace.id],
     );
-    const nextVersion = (existing.rows[0]?.review_version || 0) + 1;
+    const currentVersion = existing.rows[0]?.review_version ?? 0;
+    if (input.expectedVersion !== currentVersion) {
+      throw new Error(`Medical Review version conflict. Expected ${input.expectedVersion}, current version is ${currentVersion}.`);
+    }
+    const nextVersion = currentVersion + 1;
 
     await client.query(
       `INSERT INTO literature_medical_reviews (

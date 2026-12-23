@@ -85,6 +85,9 @@ export async function persistWorkflowArticle(input: PersistWorkflowArticleInput)
          article_identity = EXCLUDED.article_identity,
          status = EXCLUDED.status,
          updated_at = now()
+       WHERE literature_packages.finalized_at IS NULL
+         AND literature_packages.archived_at IS NULL
+         AND literature_packages.status NOT IN ('FINALIZED', 'ARCHIVED')
        RETURNING id`,
       [
         tenantId,
@@ -97,6 +100,12 @@ export async function persistWorkflowArticle(input: PersistWorkflowArticleInput)
       ],
     );
 
+    // A conflicting terminal package is locked by the conditional upsert,
+    // but not returned. Stop before any child result or workflow writes.
+    if (!packageResult.rows[0]) {
+      await client.query("ROLLBACK");
+      return;
+    }
     const packageId = packageResult.rows[0].id;
 
     // The Hits screen's query INNER JOINs this table -- without a row
