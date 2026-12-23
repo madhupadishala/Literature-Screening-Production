@@ -27,3 +27,15 @@
 .menu button[aria-disabled=true]{color:var(--nx-muted);cursor:default}
 .menu button:focus-visible{background:var(--nx-selected);outline-offset:-2px}
 @media(max-width:48rem),(pointer:coarse){.menu{--nx-control:var(--nx-touch)}}
+
+/* Compact scroll controls retain native range keyboard behaviour. */
+.grid {scrollbar-width:thin;scrollbar-color:var(--nx-outline) transparent}
+.bar {min-height:18px;background:var(--nx-canvas);gap:2px}
+.bar button[data-variant] {min-height:18px;height:18px;font-size:12px}
+.bar input {appearance:none;height:14px;margin:0 4px;background:transparent;cursor:ew-resize}
+.bar input::-webkit-slider-runnable-track {height:3px;background:var(--nx-divider)}
+.bar input::-webkit-slider-thumb {appearance:none;width:18px;height:8px;margin-top:-2.5px;background:var(--nx-muted);border-radius:2px}
+.bar input::-moz-range-track {height:3px;background:var(--nx-divider)}
+.bar input::-moz-range-thumb {width:18px;height:8px;background:var(--nx-muted);border:0;border-radius:2px}
+@media(max-width:48rem),(pointer:coarse){.bar button[data-variant],.bar input{min-height:var(--nx-touch)}}
+@media(forced-colors:active){.bar input{appearance:auto}}

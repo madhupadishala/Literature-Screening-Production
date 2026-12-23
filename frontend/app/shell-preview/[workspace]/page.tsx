@@ -32,7 +32,7 @@ export default async function Preview(props: Props) {
   return <Literature {...{workspace, items}} dashboardSnapshot={fixtures.dashboardSnapshot} screeningRecords={limited ? [] : fixtures.screeningRecords} medicalReviewRecords={limited ? [] : fixtures.medicalReviewRecords} configVersions={limited ? [] : fixtures.configVersions} hits={Hits ? <Hits key={scenario} scenario={scenario}/> : undefined} context={{
     name: "Preview User", email: "preview@example.test", organization: "Example Pharmaceuticals",
     environment: "UAT", role,
-  }} preview={<><strong>Development preview · SYNTHETIC DATA ONLY · No production writes</strong>
+  }} preview={<><strong style={{color:"var(--nx-ink)",background:"var(--nx-section)",padding:"2px var(--nx-inset)"}}>Development preview · SYNTHETIC DATA ONLY · No production writes</strong>
     <Link href={limited ? items[0].href.split("?")[0] : "?limited=1"}>{limited ? "Restore preview access" : "Limit preview access"}</Link>
   </>}/>;
 }

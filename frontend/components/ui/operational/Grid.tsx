@@ -52,7 +52,14 @@ export function Grid<T extends {readonly id:string}>({label,rows,columns,command
  const [menu,popup]=useState<Target>();
  const [widths,resize]=useState<Record<string,number>>({});
  const [tip,hint]=useState<{x:number;y:number;text:string}>();
- const height=box.w&&box.w<600?Math.max(rowHeight,44):rowHeight;
+ const [touch,setTouch]=useState(false);
+ useEffect(()=>{
+  const media=window.matchMedia("(max-width: 48rem), (pointer: coarse)");
+  const update=()=>setTouch(media.matches);
+  update();media.addEventListener("change",update);
+  return ()=>media.removeEventListener("change",update);
+ },[]);
+ const height=touch?Math.max(rowHeight,44):rowHeight;
  const end=Math.min(rows.length,start+Math.ceil(box.h/height)+12);
  const first=Math.min(start,Math.max(0,rows.length-1));
  const focusVisible=rows.slice(first,end).some(row=>row.id===focus);
@@ -65,7 +72,7 @@ export function Grid<T extends {readonly id:string}>({label,rows,columns,command
   const ro=new ResizeObserver(()=>{measure({w:el.clientWidth,h:el.clientHeight});sync()});
   ro.observe(el);return ()=>ro.disconnect()
  },[]);
- useLayoutEffect(()=>{ref.current!.scrollTop=0},[resetKey]);
+ useLayoutEffect(()=>{ref.current!.scrollTop=0;ref.current!.scrollLeft=0},[resetKey]);
  useLayoutEffect(()=>{sync()});
  useEffect(()=>{if(!tip)return;const clear=()=>hint(undefined);window.addEventListener("scroll",clear,true);return ()=>window.removeEventListener("scroll",clear,true)},[tip]);
  const check=selection?36:0;
@@ -73,7 +80,7 @@ export function Grid<T extends {readonly id:string}>({label,rows,columns,command
  const layout=columns.map((c,i)=>{
   const min=c.min??80,max=c.max??600;
   let width=widths[c.key+":"+c.width]??c.width;
-  if(!i&&box.w>0)width=Math.min(width,Math.max(80,box.w-actionsWidth-check-100));
+  if(!i&&box.w>0)width=Math.min(width,Math.max(80,box.w-actionsWidth-check-140));
   const pinned=offsets[i];const sticky=c.pin&&pinned>=0&&pinned+width<=box.w-actionsWidth-78;
   const style:CSSProperties={width,minWidth:width,maxWidth:width,...(sticky?{position:"sticky",left:pinned}:{})};
   offsets.push(sticky?pinned+width:-1);
@@ -143,7 +150,7 @@ export function Grid<T extends {readonly id:string}>({label,rows,columns,command
       const left=layout.reduce((max,item)=>item.style.position==="sticky"?max+item.width:max,check);
       if(!style.position){
        if(rect.left<bounds.left+left)grid.scrollLeft+=rect.left-bounds.left-left;
-       else if(rect.right>bounds.right-actionsWidth)grid.scrollLeft+=rect.right-bounds.right+actionsWidth;
+       else if(rect.right>bounds.right-actionsWidth&&rect.width<=bounds.width-left-actionsWidth)grid.scrollLeft+=rect.right-bounds.right+actionsWidth;
       }
       describe(cell,c.text(r))
     }} onBlur={()=>hint(undefined)}>{c.render?.(r)??c.text(r)}</td>)}

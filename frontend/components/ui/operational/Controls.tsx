@@ -23,14 +23,14 @@ export function Section({ number, title, open, toggle, children, summary, action
 export function Select({label, options, disabledOptions=[], ...props}:ComponentProps<"select"> & {
   label:string; options:readonly (string | {value:string;label:string})[]; disabledOptions?:string[];
 }) {
-  return <label className={s.select}>{label}
-    <select {...props}>{options.map(x=>{const value=typeof x==="string"?x:x.value;return <option key={value} value={value} disabled={disabledOptions.includes(value)}>{typeof x==="string"?x:x.label}</option>})}</select>
+  return <label className={s.select} data-control="select"><span className={s.controlLabel}>{label}</span>
+    <select {...props} aria-label={props["aria-label"]??label}>{options.map(x=>{const value=typeof x==="string"?x:x.value;return <option key={value} value={value} disabled={disabledOptions.includes(value)}>{typeof x==="string"?x:x.label}</option>})}</select>
   </label>;
 }
 
 export function Multiline({label,error,...props}: ComponentProps<"textarea"> & {label:string;error?:string}) {
   const id=useId();
-  return <div className={s.select}><label htmlFor={id}>{label}</label>
+  return <div className={s.select} data-control="multiline"><label className={s.controlLabel} htmlFor={id}>{label}</label>
     <div className={s.multi}>
       <textarea {...props} id={id} aria-invalid={!!error} aria-describedby={error?id+"err":undefined}/>
       {error && <ErrorReason id={id+"err"} message={error}/>}

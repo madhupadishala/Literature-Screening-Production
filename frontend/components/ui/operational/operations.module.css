@@ -45,7 +45,7 @@
 .ribbonActions {display:flex;align-items:center;flex:none}
 .assessmentScroll,.worklist {min-width:0;overflow:auto;scrollbar-gutter:stable}
 .assessmentTable {width:100%;border-spacing:0;table-layout:fixed;font-size:var(--nx-text)}
-.assessmentTable th,.assessmentTable td {text-align:left;vertical-align:top;padding:var(--nx-gap) var(--nx-inset);border-bottom:var(--nx-rule);overflow-wrap:anywhere}
+.assessmentTable th,.assessmentTable td {text-align:left;vertical-align:top;padding:3px var(--nx-inset);border-bottom:var(--nx-rule);overflow-wrap:anywhere}
 .assessmentTable thead th {background:var(--nx-section);position:sticky;top:0;z-index:1}
 .assessmentTable tbody th {font-weight:var(--nx-medium)}
 .assessmentTable td[data-invalid=true] {outline:1px solid var(--nx-error);outline-offset:-1px}
@@ -57,7 +57,15 @@
 .worklist>button:focus-visible {outline-offset:-2px}
 .worklistLabel,.worklistMeta {max-width:100%;overflow-wrap:anywhere}
 .worklistMeta,.operationalMeta {font-size:var(--nx-text-compact);color:var(--nx-muted)}
-.operationalHeading {font-size:var(--nx-text-standard);font-weight:var(--nx-semibold);margin:0 0 var(--nx-gap)}
+.operationalHeading {font:var(--nx-semibold) var(--nx-text)/1.4 var(--nx-font);margin:0 0 var(--nx-gap);overflow-wrap:anywhere}
 .operationalLabel {font-size:var(--nx-text);font-weight:var(--nx-medium)}
 .operationalBody {font-size:var(--nx-text);min-width:0;overflow-wrap:anywhere}
 @media(max-width:48rem),(pointer:coarse){.standardRibbon,.worklist{--nx-control:var(--nx-touch)}}
+
+.standardRibbon>button[data-variant] {justify-content:flex-start;color:var(--nx-ink);font-size:var(--nx-text);gap:var(--nx-gap)}
+.assessmentTable td[data-editable=true] .controlLabel {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.assessmentTable .assessmentCell>div {flex:1;min-width:0}
+.assessmentTable .select {gap:0}
+.assessmentTable .multi textarea {min-height:calc(2 * var(--nx-control));padding:3px var(--nx-gap)}
+.assessmentTable th button[data-variant] {min-height:20px;padding-inline:0;font-size:var(--nx-text-compact);white-space:normal;text-align:left;justify-content:flex-start}
+.assessmentScroll {scrollbar-width:thin}
