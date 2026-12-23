@@ -1,10 +1,21 @@
-import {useRef,useState,type FormEvent,type ReactNode} from "react";
+import {useRef,useState,useId,type FormEvent,type ReactNode} from "react";
 import {Input} from "@/components/ui/forms/Fields";
 import {Button} from "@/components/ui/primitives/Button";
 import {Loading,Notice,ValidationSummary} from "@/components/ui/feedback/Feedback";
-import {Multiline,Options,Section,Select} from "@/components/ui/operational/Controls";
+import {Multiline,Options,Select} from "@/components/ui/operational/Controls";
 import {initial,errors,expressions,labels,providers,journals,modes,dates,ranges,languages,parseRIS,type SearchResult,type Preview} from "./model";
 import s from "./hits.module.css";
+import shared from "@/components/ui/operational/operations.module.css";
+import {SectionRibbon} from "@/components/ui/operational/SectionRibbon";
+import {FieldGrid,WideField,FieldToolbar,FieldHint} from "@/components/ui/operational/FieldLayout";
+import {OperationalMeta} from "@/components/ui/operational/OperationalTypography";
+function Section({number,title,summary,open,toggle,children}:{number:string;title:string;summary?:string;open:boolean;toggle:()=>void;children:ReactNode}){
+ const id=useId();
+ return <section aria-label={title} className={shared.section} data-child={number.includes(".")}>
+ <SectionRibbon {...{number,title,summary,open,toggle}} controls={id}/>
+ <div id={id} hidden={!open} className={shared.body}>{children}</div>
+ </section>;
+}
 
 export function Search({preview,children,onResults,count}:{preview?:Preview;children:ReactNode;onResults:(x:SearchResult)=>void;count:number}){
  const [c,set]=useState(initial);
@@ -51,16 +62,16 @@ export function Search({preview,children,onResults,count}:{preview?:Preview;chil
  <form noValidate onSubmit={search}>
  <fieldset disabled={busy} className={s.form}>
  <Section {...section(0,"Literature Search Criteria")}>
- <div className={s.fields}>
+ <FieldGrid>
  <Select label="Source" options={providers} value={c.provider} onChange={e=>{
    const provider=e.target.value;
    update({provider,mode:providers.indexOf(provider)>1&&mode===2?modes[1]:c.mode,basis:provider!==providers[0]?dates[0]:c.basis});
    fail("")
  }}/>
  <Select label="Search by" options={modes} value={c.mode} disabledOptions={providers.indexOf(c.provider)>1?[modes[2]]:[]} onChange={e=>update({mode:e.target.value})}/>
- <div className={s.wide}>{field("term",labels[mode])}</div>
- {mode<2&&<div className={s.wide}>{field("keywords","Additional keywords (AND)")}</div>}
- <div className={s.wide}><Select label="Date field" value={c.basis} options={dates} disabledOptions={c.provider===providers[0]?[]:[dates[1]]} onChange={e=>update({basis:e.target.value})}/></div>
+ <WideField>{field("term",labels[mode])}</WideField>
+ {mode<2&&<WideField>{field("keywords","Additional keywords (AND)")}</WideField>}
+ <WideField><Select label="Date field" value={c.basis} options={dates} disabledOptions={c.provider===providers[0]?[]:[dates[1]]} onChange={e=>update({basis:e.target.value})}/></WideField>
  {field("from","From")}{field("to","To")}
  <Select label="Range" options={ranges} value={c.range} onChange={e=>{
    const range=e.target.value,days=parseInt(range.split(" ")[1]);
@@ -68,18 +79,18 @@ export function Search({preview,children,onResults,count}:{preview?:Preview;chil
    if(days){const to=iso(now);now.setDate(now.getDate()-days+1);update({range,from:iso(now),to})}
    else update(range===ranges[0]?{range,from:"",to:""}:{range})
  }}/>
- {local?<div className={s.wide}><Input id="citation" ref={file} type="file" label="Local RIS or TXT · 5 MiB max" required accept=".ris,.txt"
- error={failure} onChange={()=>fail("")}/></div>:<Select label="Language" options={languages} value={c.language} onChange={e=>update({language:e.target.value})}/>}
- </div></Section>
+ {local?<WideField><Input id="citation" ref={file} type="file" label="Local RIS or TXT · 5 MiB max" required accept=".ris,.txt"
+ error={failure} onChange={()=>fail("")}/></WideField>:<Select label="Language" options={languages} value={c.language} onChange={e=>update({language:e.target.value})}/>}
+ </FieldGrid></Section>
  {!local&&<Section {...section(1,"Journal & Source Selection",selected?selected+" selected":"All indexed titles · 12 India presets + custom")}>
- <div className={s.bar}><Button variant="secondary" onClick={()=>update({titles:journals,custom:""})}>Choose 12 India-focused titles</Button>
+ <FieldToolbar><Button variant="secondary" onClick={()=>update({titles:journals,custom:""})}>Choose 12 India-focused titles</Button>
  <Button variant="ghost" onClick={()=>update({titles:[],custom:""})}>Clear journal filters</Button>
- <span className={s.hint}>Titles are combined with OR. Index coverage varies.</span></div>
+ <FieldHint>Titles are combined with OR. Index coverage varies.</FieldHint></FieldToolbar>
  <Options label="Find journal presets" items={journals} selected={c.titles} change={titles=>update({titles})}/>
  {field("custom","Other journal · exact title or PubMed ISSN")}
  </Section>}
  <Section {...section(2,"Review Search String")}>
- <span>Local query preview · server execution unconfirmed</span>
+ <OperationalMeta>Local query preview · server execution unconfirmed</OperationalMeta>
  <output className={s.query}>{query}</output>
  <Button variant="ghost" onClick={async()=>{try{await navigator.clipboard.writeText(query);copy("Copied")}catch{copy("Select and copy the expression above.")}}}>Copy query</Button>{copied}
  {issues.custom&&<Notice>{issues.custom}</Notice>}
@@ -87,12 +98,12 @@ export function Search({preview,children,onResults,count}:{preview?:Preview;chil
  {validate&&<ValidationSummary errors={issues}/>}
  {validate&&Object.values(issues).filter(Boolean).length===1&&<Notice>{Object.values(issues).find(Boolean)}</Notice>}
  {failure&&<Notice>{failure}</Notice>}
- <div className={s.bar}>
- <span className={s.hint}>{local?"Local search only. Use Keywords for a source ID. Dates require complete citation dates.":preview?null:"Index searches unavailable pending workspace isolation and filter support."}</span>
+ <FieldToolbar>
+ <FieldHint>{local?"Local search only. Use Keywords for a source ID. Dates require complete citation dates.":preview?null:"Index searches unavailable pending workspace isolation and filter support."}</FieldHint>
  {preview&&!local&&<Button variant="secondary" onClick={()=>receive({rows:preview.samples(),reports:["Synthetic results · 4 loaded · no external search"]})}>Load sample results</Button>}
  <Button variant="ghost" onClick={()=>{set(initial);check(false);fail("");copy("");onResults({rows:[],reports:[]});expand([true,false,false,false]);if(file.current)file.current.value=""}}>Clear</Button>
  <Button type="submit" disabled={!preview&&!local} pending={busy?"Searching…":undefined}>Search articles →</Button>
- </div>
+ </FieldToolbar>
  </fieldset>
  </form>
  {busy&&<Loading>Searching selected sources…</Loading>}

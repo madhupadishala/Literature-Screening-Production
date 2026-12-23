@@ -1,12 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import styles from "./review-layout.module.css";
+
 import { useTranslation } from "@/lib/i18n";
 import { WorkspaceContainer, WorkspaceState } from "@/components/ui/shell/Workspace";
 import { Button } from "@/components/ui/primitives/Button";
 import { Notice } from "@/components/ui/feedback/Feedback";
-import { Multiline, Tag } from "@/components/ui/operational/Controls";
+import { Multiline, Tag, Select } from "@/components/ui/operational/Controls";
+import { SectionRibbon } from "@/components/ui/operational/SectionRibbon";
+import { Worklist } from "@/components/ui/operational/Worklist";
+import { AssessmentTable } from "@/components/ui/operational/AssessmentTable";
+import { OperationalHeading, OperationalBody, OperationalMeta } from "@/components/ui/operational/OperationalTypography";
+import { FieldToolbar } from "@/components/ui/operational/FieldLayout";
+import shared from "@/components/ui/operational/operations.module.css";
 import { RevisionHistory, type AssessmentRevision } from "@/components/ui/operational/RevisionHistory";
 
 export type ScreeningRecord = {
@@ -105,41 +111,45 @@ export function Screening({ records: supplied }: { records?: readonly ScreeningR
     }
   }
   return <WorkspaceContainer panels={[
-    { name: t("screening.3"), initialWidth: "23%", content: <div className={styles.queue}>
-      {records.map(r => <div key={r.id}><Button variant="ghost" title={r.title} aria-pressed={record.id === r.id}
-        disabled={busy} onClick={() => { select(r.id); if(r.id!==record.id)setHistory(undefined); showEvidence(undefined); setMessage(undefined); }}>{r.title}</Button></div>)}
-    </div> },
-    { name: t("screening.4"), initialWidth: "46.2%", content: <div className={styles.assessment}>
-      <h2>{record.title}</h2>
-      {record.evidence.filter(e=>e.id==="abstract").map(e=><Button key={e.id} variant="ghost" onClick={()=>showEvidence(e.id)}>{e.label}</Button>)}<Tag>{t("screening.5",{version:record.aiVersion})}</Tag>
+    { name: t("screening.3"), initialWidth: "23%", content: <>
+      <SectionRibbon number="1" title={t("screening.3")}/>
+      <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
+        <Worklist label={t("screening.3")} records={records.map(r=>({id:r.id,label:r.title}))} selectedId={record.id}
+          onSelect={id=>{if(busy)return;select(id);if(id!==record.id)setHistory(undefined);showEvidence(undefined);setMessage(undefined);}}/>
+      </fieldset>
+    </> },
+    { name: t("screening.4"), initialWidth: "46.2%", content: <>
+      <SectionRibbon number="2" title={t("screening.4")}/>
+      <div className={shared.body}>
+      <OperationalHeading>{record.title}</OperationalHeading>
+      <FieldToolbar>{record.evidence.filter(e=>e.id==="abstract").map(e=><Button key={e.id} variant="ghost" onClick={()=>showEvidence(e.id)}>{e.label}</Button>)}<Tag>{t("screening.5",{version:record.aiVersion})}</Tag></FieldToolbar>
       <Notice>{supplied?"Synthetic QC draft only — changes are local and cannot be submitted.":t("screening.editScope")}</Notice>
-      <div>{t("screening.reviewState",{status:record.reviewStatus??"—",version:record.reviewVersion??"—"})}</div>
-      <table style={{width:"100%",tableLayout:"fixed",borderCollapse:"collapse"}}>
-        <thead><tr><th scope="col">{t("screening.7")}</th><th scope="col">{t("screening.8")}</th><th scope="col">{t("screening.9")}</th></tr></thead>
-        <tbody>{record.fields.map(field => {
-          const value = draft[field.id] ?? field.human ?? "";
-          return <tr key={field.id}>
-            <th scope="row" style={{textAlign:"left",verticalAlign:"top"}}>{field.label}
-              {field.evidenceIds.map(id => {
-                const item = record.evidence.find(e => e.id === id);
-                return item ? <div key={id}><Button variant="ghost" onClick={() => showEvidence(id)}>{item.label}</Button></div> : <div key={id}>{t("screening.10")}</div>;
-              })}
-            </th>
-            <td style={{verticalAlign:"top",overflowWrap:"anywhere"}}>{field.ai ?? t("screening.11")}</td>
-            <td style={{verticalAlign:"top"}}>{field.id==="decision"&&editable?<select aria-label={field.label} disabled={busy} value={decision} onChange={e=>change("decision",e.target.value)}><option value="">{t("screening.choose")}</option><option value="INCLUDE">INCLUDE</option><option value="EXCLUDE">EXCLUDE</option><option value="REVIEW">REVIEW</option></select>:field.id==="review-note"&&editable?<Multiline label={t("screening.12",{field:field.label})} disabled={busy} value={comments} onChange={e=>change(field.id,e.target.value)}/>:field.human??t("screening.11")}
-              {value !== (field.human ?? "") && <Tag tone="warning">{t("screening.13")}</Tag>}
-            </td>
-          </tr>;
-        })}</tbody>
-      </table>
+      <OperationalMeta>{t("screening.reviewState",{status:record.reviewStatus??"—",version:record.reviewVersion??"—"})}</OperationalMeta>
+      <AssessmentTable label={t("screening.4")} fieldLabel={t("screening.7")} columns={[{id:"ai",label:t("screening.8")},{id:"human",label:t("screening.9")}]} rows={record.fields.map(field=>{
+        const value=draft[field.id]??field.human??"";
+        const canEdit=editable&&(field.id==="decision"||field.id==="review-note");
+        return {id:field.id,label:<>{field.label}{field.evidenceIds.map(id=>{
+          const item=record.evidence.find(e=>e.id===id);
+          return item?<div key={id}><Button variant="ghost" onClick={()=>showEvidence(id)}>{item.label}</Button></div>:<div key={id}>{t("screening.10")}</div>;
+        })}</>,cells:[{content:field.ai??t("screening.11")},{editable:canEdit,content:<div>
+          {field.id==="decision"&&editable?<Select label={field.label} disabled={busy} value={decision} options={[{value:"",label:t("screening.choose")},"INCLUDE","EXCLUDE","REVIEW"]} onChange={e=>change("decision",e.target.value)}/>:field.id==="review-note"&&editable?<Multiline label={t("screening.12",{field:field.label})} disabled={busy} value={comments} onChange={e=>change(field.id,e.target.value)}/>:field.human??t("screening.11")}
+          {value!==(field.human??"")&&<Tag tone="warning">{t("screening.13")}</Tag>}
+        </div>} ]};
+      })}/>
       {message&&<div role="status"><Notice>{t(message)}</Notice></div>}
+      <FieldToolbar>
       <Button disabled={!!supplied||!editable||busy||message==="screening.conflict"} onClick={submit}>{t(busy?"screening.saving":"screening.14")}</Button>
       <Button disabled={busy||!!supplied} onClick={()=>{setMessage(undefined);reload();}}>{t("screening.reload")}</Button>
-    </div> },
-    { name: t("screening.15"), content: evidence ? <div>
-      <h3>{evidence.label}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{evidence.text}</p>
-      {evidence.sourceUrl?.startsWith("https://") && <a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}
-    </div> : <WorkspaceState state="empty">{t("screening.17")}</WorkspaceState> },
+      </FieldToolbar>
+      </div>
+    </> },
+    { name: t("screening.15"), content: <>
+      <SectionRibbon number="3" title={t("screening.15")}/>
+      {evidence?<div className={shared.body}>
+      <OperationalHeading level={3}>{evidence.label}</OperationalHeading><div style={{whiteSpace:"pre-wrap"}}><OperationalBody>{evidence.text}</OperationalBody></div>
+      {evidence.sourceUrl?.startsWith("https://")&&<a href={evidence.sourceUrl} target="_blank" rel="noreferrer">{t("screening.16")}</a>}
+      </div>:<WorkspaceState state="empty">{t("screening.17")}</WorkspaceState>}
+    </> },
     { name: t("screening.18"), collapsed: true, initialWidth: "25%", content: <RevisionHistory key={record.id} revisions={supplied?record.revisions:history?.id===record.id?history.revisions:undefined} loading={!supplied&&(history?.id!==record.id||(!history.revisions&&!history.failed))} failed={!supplied&&history?.id===record.id&&history.failed} onRetry={()=>{setHistory(undefined);setHistoryRetry(n=>n+1);}}/> }
   ]}/>;
 }
