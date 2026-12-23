@@ -95,3 +95,21 @@
 .qcEditor{min-width:0;width:100%;display:grid;gap:2px}
 .qcEditor input,.qcEditor select,.qcEditor textarea{font:inherit;min-width:0;width:100%;border:1px solid #b8b8b8;border-radius:0;padding:2px 3px;min-height:24px;background:var(--nx-surface,#fff);color:inherit}
 .qcEditor textarea{resize:vertical}.qcStructured{min-width:0;flex:1}.qcStructuredRow{display:grid;gap:2px;margin-bottom:2px}.qcStructured button{font:inherit;min-height:24px;border:1px solid #b8b8b8;border-radius:0;background:transparent;color:inherit}
+
+/* Reusable compact QC controls. */
+.fieldLink{font:400 12px var(--nx-font);color:var(--nx-ink);background:transparent;border:0;text-align:left;cursor:pointer;padding:0;min-height:24px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fieldLink:hover,.fieldLink[aria-pressed=true]{background:var(--nx-selected)}
+.compactInput,.qcEditor .compactInput{box-sizing:border-box;font:400 12px var(--nx-font);height:24px;min-height:24px;width:100%;min-width:0;border:1px solid var(--nx-outline);border-radius:0;background:var(--nx-surface);color:var(--nx-ink);padding:0 4px}
+textarea.compactInput,.qcEditor textarea.compactInput{height:48px;resize:vertical;padding:3px 4px}
+.compactDisclosure{min-width:0;flex:1;font-size:12px}
+.compactDisclosure>summary{box-sizing:border-box;cursor:pointer;min-height:24px;line-height:22px;padding:0 4px;border:1px solid var(--nx-outline);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--nx-surface);color:var(--nx-ink)}
+.compactDetail{display:grid;gap:4px;padding:4px;background:var(--nx-canvas);border:var(--nx-rule)}
+.compactChoices{max-height:120px;overflow:auto;display:grid;gap:3px}
+.compactChoices label{display:flex;align-items:center;gap:4px;overflow-wrap:anywhere}
+.verificationControl{box-sizing:border-box;flex:none;width:24px;height:24px;border:1px solid var(--nx-outline);background:var(--nx-surface);color:var(--nx-ink);font-size:16px;line-height:20px;padding:0;cursor:pointer;border-radius:0}
+.verificationControl[aria-pressed=true]{color:#198038;background:#defbe6;border-color:#198038}
+.verificationControl:disabled{opacity:.5;cursor:default}
+.qcIcon{display:inline-flex;align-items:center;justify-content:center}
+.intelligenceActions>button{min-height:24px;height:24px;font-size:12px;padding:0 8px}
+.intelligenceActions>span{white-space:normal}
+.qcStructuredRow{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}

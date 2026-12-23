@@ -1,6 +1,5 @@
 "use client";
 import type { ReactNode } from "react";
-import { Button } from "../primitives/Button";
 import s from "./operations.module.css";
 
 export function AssessmentProgress({total,reviewed,corrected}:{total:number;reviewed:number;corrected:number}){
@@ -17,5 +16,12 @@ export function AssessmentActions({status,children}:{status:ReactNode;children:R
  return <div className={s.intelligenceActions}><span className={s.operationalMeta}>{status}</span>{children}</div>;
 }
 export function AssessmentFieldLink({label,active,onSelect}:{label:string;active:boolean;onSelect:()=>void}){
- return <Button variant="ghost" aria-pressed={active} onClick={onSelect}>{label}</Button>;
+ return <button type="button" className={s.fieldLink} aria-pressed={active} onClick={onSelect}>{label}</button>;
+}
+
+export function VerificationControl({label,verified,disabled,onChange}:{label:string;verified:boolean;disabled?:boolean;onChange:()=>void}){
+ return <button type="button" className={s.verificationControl} aria-label={label+": "+(verified?"Verified":"Not verified")} title={verified?"Verified — click to clear":"Not verified — click to verify"} aria-pressed={verified} disabled={disabled} onClick={onChange}><span aria-hidden="true">{verified?"✓":"□"}</span></button>;
+}
+export function EvidenceIcon({label,onClick}:{label:string;onClick:()=>void}){
+ return <button type="button" className={s.qcIcon} aria-label={label} title={label} onClick={onClick}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 1.5h7l3 3v10H3zM10 1.5v3h3M5 7h6M5 10h6"/></svg></button>;
 }

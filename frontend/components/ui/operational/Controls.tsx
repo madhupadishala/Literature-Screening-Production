@@ -111,3 +111,15 @@ export function Split({children,side,close,label,initial=35,minimum=260,maximum=
     </>}
   </div>
 }
+
+export function CompactInput(props:ComponentProps<"input">){return <input {...props} className={s.compactInput}/>;}
+export function CompactSelect({items,...props}:ComponentProps<"select">&{items:readonly string[]}){return <select {...props} className={s.compactInput}><option value="">Not assessed</option>{items.map(v=><option key={v}>{v}</option>)}</select>;}
+export function CompactText(props:ComponentProps<"textarea">){return <textarea {...props} className={s.compactInput}/>;}
+export function CompactDisclosure({label,summary,children}:{label:string;summary:string;children:ReactNode}){
+ return <details className={s.compactDisclosure}><summary aria-label={label} title={summary}>{summary}</summary><div className={s.compactDetail}>{children}</div></details>;
+}
+export function CompactMultiSelect({label,values,items,disabled,change}:{label:string;values:readonly string[];items:readonly string[];disabled?:boolean;change:(v:string[])=>void}){
+ const [query,setQuery]=useState("");
+ const choices=[...new Set([...items,...values])].filter(v=>v.toLowerCase().includes(query.toLowerCase()));
+ return <CompactDisclosure label={label} summary={values.join(", ")||"Select values"}><CompactInput aria-label={"Search "+label} value={query} disabled={disabled} onChange={e=>setQuery(e.target.value)}/><div className={s.compactChoices}>{choices.map(v=><label key={v}><Check disabled={disabled} checked={values.includes(v)} onChange={e=>change(e.target.checked?[...values,v]:values.filter(x=>x!==v))}/>{v}</label>)}</div><Button variant="secondary" disabled={disabled||!query.trim()||values.includes(query.trim())} onClick={()=>{change([...values,query.trim()]);setQuery("");}}>Add value</Button></CompactDisclosure>;
+}
